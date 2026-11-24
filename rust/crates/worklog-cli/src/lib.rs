@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod account_match;
+mod audit_cmd;
 pub mod cli;
 pub mod daemon_client;
 mod eval_cmd;

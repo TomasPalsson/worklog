@@ -335,6 +335,13 @@ model ids for the subprocess path, `provider/model` form for LiteLLM.")]
         sub: crate::ticket_cmd::TicketCmd,
     },
 
+    /// Worklog audit: store one the assistant wrote, list, show with notes.
+    /// Talks to the daemon.
+    Audit {
+        #[command(subcommand)]
+        sub: crate::audit_cmd::AuditCmd,
+    },
+
     /// Billing accounts for assisted ticket creation: allowed, suggest,
     /// relearn. Talks to the daemon.
     Account {
@@ -920,6 +927,7 @@ pub fn run_with<W: Write>(
         } => crate::helpers_cmd::cmd_report(&customer, &month, csv, out),
         Cmd::Export { day, format, mark } => cmd_export(day, format, mark, out, cli.json),
         Cmd::Ticket { sub } => crate::ticket_cmd::run_ticket(sub, out, cli.json),
+        Cmd::Audit { sub } => crate::audit_cmd::run_audit(sub, out, cli.json),
         Cmd::Account { sub } => crate::ticket_cmd::run_account(sub, out, cli.json),
         Cmd::Block { sub } => match sub {
             BlockCmd::List { day } => cmd_block_list(day, out, cli.json),
