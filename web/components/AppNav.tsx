@@ -17,13 +17,14 @@ const LINKS = [
   ["stats", "Statistics", "/stats", StatsIcon],
   ["billing", "Billing", "/billing", BillingIcon],
   ["unbilled", "Unbilled", "/unbilled", UnbilledIcon],
+  ["audit", "Audit", "/audit", LoggedIcon],
   ["mirres", "Mirres", "/mirres", MirresIcon],
   ["settings", "Settings", "/settings", SettingsIcon],
 ] as const;
 
 function sectionOf(path: string): string {
   if (path === "/" || DAY.test(path)) return "day";
-  return ["week", "tasks", "logged", "stats", "billing", "unbilled", "mirres", "settings"].find((s) => path === `/${s}` || path.startsWith(`/${s}/`)) ?? "";
+  return ["week", "tasks", "logged", "stats", "billing", "unbilled", "audit", "mirres", "settings"].find((s) => path === `/${s}` || path.startsWith(`/${s}/`)) ?? "";
 }
 
 export function AppNav() {

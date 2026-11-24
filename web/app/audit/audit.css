@@ -1,0 +1,43 @@
+/* Audit pages (/audit). Page-scoped under .au-page; shared tokens only. */
+
+.page:has(.au-page) { max-width: 820px; }
+
+.au-page { display: flex; flex-direction: column; gap: 24px; }
+.au-page h1 { font-size: 28px; letter-spacing: -0.02em; margin: 0; }
+.au-page :focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-sm); }
+
+.au-list, .au-findings, .au-evidence, .au-steps { list-style: none; margin: 0; padding: 0; }
+.au-list { display: flex; flex-direction: column; gap: 8px; }
+.au-list a {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.au-day h2 { font-size: 16px; margin: 0 0 10px; }
+.au-findings { display: flex; flex-direction: column; gap: 12px; }
+.au-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.au-finding-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.au-finding-head h3 { font-size: 15px; margin: 0; flex: 1; }
+.au-check { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted, var(--fg)); }
+.au-chip { font-size: 12px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; }
+.au-chip--applied { border-color: currentColor; }
+.au-chip--failed, .au-chip--stale { border-style: dashed; }
+.au-evidence { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.au-steps { list-style: decimal inside; font-size: 13px; }
+.au-note { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.au-note textarea { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: inherit; }
+.au-error { margin: 0; font-size: 13px; }
+.au-empty { color: var(--fg); }
