@@ -94,7 +94,7 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Mutex;
 use tracing::{error, info, warn};
 
-use crate::audit_contract::{ROUTE_AUDIT, ROUTE_AUDITS, ROUTE_NOTE};
+use crate::audit_contract::{ROUTE_APPLY, ROUTE_AUDIT, ROUTE_AUDITS, ROUTE_NOTE};
 use crate::billing;
 use crate::billing_deildir;
 use crate::billing_registry;
@@ -255,6 +255,7 @@ pub fn router(state: Shared) -> Router {
         )
         .route(ROUTE_AUDIT, get(daemon_audit::get_one))
         .route(ROUTE_NOTE, post(daemon_audit::set_note))
+        .route(ROUTE_APPLY, post(daemon_audit::apply))
         .route("/blocks/note", post(daemon_note_block::log_note))
         .route(
             "/blocks/:id/note/regenerate",
