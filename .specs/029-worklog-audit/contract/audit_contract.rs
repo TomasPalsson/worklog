@@ -131,7 +131,10 @@ pub enum Step {
     },
     /// Pins the Owner's ticked tickets (from `ApplyItem::scale_tickets`,
     /// each one of `candidates`) so the day totals `TARGET_DAY_SECONDS`.
-    ScaleDay { day: String, candidates: Vec<String> },
+    ScaleDay {
+        day: String,
+        candidates: Vec<String>,
+    },
 }
 
 /// A block as the assistant saw it. Apply refuses the finding (stale)
