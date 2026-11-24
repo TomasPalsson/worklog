@@ -566,3 +566,62 @@ fn scale_counts_a_repeated_tick_once() {
     let pins = scale_pins(&current(&[("A", 14400)]), &ticked(&["A", "A"]), 28800).unwrap();
     assert_eq!(pins, vec![("A".to_string(), 28800)]);
 }
+
+#[test]
+fn scale_pins_to_8h() {
+    // extra = 28800 - 19800 = 9000; A:B = 2:1 -> 5400 / 1800, leftover 1800 to A.
+    let pins = scale_pins(
+        &current(&[("A", 7200), ("B", 3600), ("C", 9000)]),
+        &ticked(&["A", "B"]),
+        28800,
+    )
+    .unwrap();
+    assert_eq!(
+        pins,
+        vec![("A".to_string(), 14400), ("B".to_string(), 5400)]
+    );
+}
+
+#[test]
+fn apply_keeps_tempo_id() {
+    // catches: a step that clears or rewrites tempo_worklog_id (FR-01)
+    let conn = db::open_memory().unwrap();
+    let id = hour_block(&conn, Some("GENAI-1"));
+    conn.execute(
+        "UPDATE blocks SET tempo_worklog_id = 'T-123' WHERE id = ?1",
+        params![id],
+    )
+    .unwrap();
+    let mut ctx = ApplyCtx::default();
+    let steps = [
+        Step::Assign {
+            block: by_id(id),
+            ticket: Some(key("GENAI-2")),
+        },
+        Step::Duration {
+            block: by_id(id),
+            minutes: 50,
+        },
+        Step::Describe {
+            block: by_id(id),
+            description: "x".to_string(),
+        },
+        Step::Personal {
+            block: by_id(id),
+            is_personal: true,
+        },
+        Step::Split {
+            block: by_id(id),
+            first_minutes: 20,
+        },
+    ];
+    for (i, step) in steps.iter().enumerate() {
+        run(&conn, &mut ctx, i, step).unwrap();
+        let b = crate::repo::get_block(&conn, id).unwrap().unwrap();
+        assert_eq!(
+            b.tempo_worklog_id.as_deref(),
+            Some("T-123"),
+            "after step {i}"
+        );
+    }
+}
