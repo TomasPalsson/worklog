@@ -8,6 +8,7 @@ pub mod account_clues;
 pub mod account_source;
 pub mod ask;
 pub mod audit_contract;
+pub mod audit_store;
 pub mod auto_send;
 pub mod billing;
 pub mod billing_deildir;
