@@ -94,6 +94,7 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Mutex;
 use tracing::{error, info, warn};
 
+use crate::audit_contract::{ROUTE_AUDIT, ROUTE_AUDITS, ROUTE_NOTE};
 use crate::billing;
 use crate::billing_deildir;
 use crate::billing_registry;
@@ -134,6 +135,9 @@ mod daemon_line_text;
 
 #[path = "daemon_note_block.rs"]
 mod daemon_note_block;
+
+#[path = "daemon_audit.rs"]
+mod daemon_audit;
 
 #[path = "daemon_redescribe.rs"]
 mod daemon_redescribe;
@@ -245,6 +249,12 @@ pub fn router(state: Shared) -> Router {
             post(daemon_line_text::regenerate),
         )
         .route("/billing/lines/status", get(daemon_line_text::status))
+        .route(
+            ROUTE_AUDITS,
+            get(daemon_audit::list).post(daemon_audit::create),
+        )
+        .route(ROUTE_AUDIT, get(daemon_audit::get_one))
+        .route(ROUTE_NOTE, post(daemon_audit::set_note))
         .route("/blocks/note", post(daemon_note_block::log_note))
         .route(
             "/blocks/:id/note/regenerate",
@@ -3433,6 +3443,10 @@ mod tests {
 
     mod daemon_note_block {
         include!("daemon_note_block_test.rs");
+    }
+
+    mod daemon_audit {
+        include!("daemon_audit_test.rs");
     }
 
     mod daemon_redescribe {
