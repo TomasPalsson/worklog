@@ -31,6 +31,8 @@ export function timeoutMs(path: string): number {
   if (path.endsWith("/draft")) return 90_000;
   // A ticket line's Generate/Regenerate (and Regenerate with prompt) is one thinking `claude -p` call — well past 10s.
   if (path === "/tempo/lines/regenerate" || path === "/tempo/lines/redescribe") return 120_000;
+  // Applying an audit can create Jira tickets one after another.
+  if (/^\/audit\/runs\/\d+\/apply$/.test(path)) return 120_000;
   if (path.startsWith("/tempo/pull")) return 60_000;
   if (/^\/tickets\/[^/]+\/(transitions?|comment|detail|blocks|log)$/.test(path)) return 20_000;
   if (path.startsWith("/projects")) return 20_000;

@@ -15,8 +15,10 @@ mock.module("@/lib/daemon", () => ({
 }));
 
 let saveAuditNote: typeof import("./actions-audit").saveAuditNote;
+let applyAudit: typeof import("./actions-audit").applyAudit;
+const { timeoutMs } = await import("@/lib/daemonTimeout");
 beforeAll(async () => {
-  saveAuditNote = (await import("./actions-audit")).saveAuditNote;
+  ({ saveAuditNote, applyAudit } = await import("./actions-audit"));
 });
 beforeEach(() => {
   revalidateImpl.mockReset();
@@ -64,5 +66,48 @@ describe("saveAuditNote", () => {
     });
     const r = await saveAuditNote(5, "x");
     expect(r).toEqual({ ok: false, error: "write succeeded but page refresh failed: boom" });
+  });
+});
+
+describe("applyAudit", () => {
+  const items = [{ finding_id: 31, scale_tickets: ["GENAI-2205"] }];
+
+  it("POSTs the items to the audit's apply route and revalidates", async () => {
+    const r = await applyAudit(7, items);
+    expect(callImpl).toHaveBeenCalledWith("POST", "/audit/runs/7/apply", { items });
+    expect(r).toEqual({ ok: true, data: { id: 5 } as never });
+    expect(revalidateImpl).toHaveBeenCalledWith("/audit", "layout");
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("rejects audit id %p without calling the daemon", async (id) => {
+    expect(await applyAudit(id, items)).toEqual({ ok: false, error: "invalid audit id" });
+    expect(callImpl).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty list without calling the daemon", async () => {
+    expect(await applyAudit(7, [])).toEqual({ ok: false, error: "nothing to apply" });
+    expect(callImpl).not.toHaveBeenCalled();
+  });
+
+  it("returns the daemon error (e.g. the 409 refusal) and does not revalidate", async () => {
+    callImpl.mockImplementationOnce(async () => {
+      throw new Error("audit 7 is already being applied");
+    });
+    expect(await applyAudit(7, items)).toEqual({ ok: false, error: "audit 7 is already being applied" });
+    expect(revalidateImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a revalidation failure after a successful apply", async () => {
+    revalidateImpl.mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    expect(await applyAudit(7, items)).toEqual({ ok: false, error: "write succeeded but page refresh failed: boom" });
+  });
+
+  it("waits 120 s for the apply route (ticket creation), 10 s for the note route", () => {
+    expect(timeoutMs("/audit/runs/7/apply")).toBe(120_000);
+    expect(timeoutMs("/audit/runs/70/apply")).toBe(120_000);
+    expect(timeoutMs("/audit/findings/5/note")).toBe(10_000);
+    expect(timeoutMs("/audit/runs/7")).toBe(10_000);
   });
 });

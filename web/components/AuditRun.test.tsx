@@ -3,11 +3,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { Audit, Finding, Step } from "@/lib/audit_contract";
+import type { ApplyItem, Audit, Finding, Step } from "@/lib/audit_contract";
 
 type Saved = { ok: true; data: Finding } | { ok: false; error: string };
 const saveAuditNote = mock(async (_id: number, _note: string): Promise<Saved> => ({ ok: true, data: {} as Finding }));
-mock.module("@/app/actions-audit", () => ({ saveAuditNote }));
+type Applied = { ok: true; data: Audit } | { ok: false; error: string };
+const applyAudit = mock(async (_id: number, _items: ApplyItem[]): Promise<Applied> => ({ ok: false, error: "unset" }));
+mock.module("@/app/actions-audit", () => ({ saveAuditNote, applyAudit }));
 const callImpl = mock(async (_m: string, _p: string, _b?: unknown): Promise<unknown> => ({}));
 const realDaemon = { ...(await import("@/lib/daemon")) };
 mock.module("@/lib/daemon", () => ({
@@ -47,7 +49,10 @@ const audit = (findings: Finding[]): Audit => ({
   findings,
 });
 
-beforeEach(() => saveAuditNote.mockClear());
+beforeEach(() => {
+  saveAuditNote.mockClear();
+  applyAudit.mockReset();
+});
 
 /** Opens the collapsed note (button name differs by whether a note exists) and returns the box. */
 function openNote(name: "Add note" | "Edit note" = "Add note") {
@@ -504,5 +509,155 @@ describe("list row dates", () => {
     );
     expect(screen.getByText("Created Mon 9 Nov 08:05")).toBeTruthy();
     expect(screen.getByText("Created Mon 16 Nov 17:30")).toBeTruthy();
+  });
+});
+
+describe("approve and apply", () => {
+  const split: Step = { kind: "split", block: { ref: "id", id: 4 }, first_minutes: 30 };
+  const withSteps = (id: number, over: Partial<Finding> = {}) => finding({ id, title: `F${id}`, steps: [split], ...over });
+  const box = (id: number) => screen.queryByRole("checkbox", { name: `Approve F${id}` }) as HTMLInputElement | null;
+  const applyBtn = () => screen.getByRole("button", { name: /^Apply/ }) as HTMLButtonElement;
+
+  it("ticks every open finding with steps by default, and gives none to findings without steps", () => {
+    render(<AuditRun audit={audit([withSteps(1), finding({ id: 2, title: "F2" })])} />);
+    expect(box(1)?.checked).toBe(true); // catches default-unticked
+    expect(box(2)).toBeNull(); // catches a box on a finding with nothing to apply
+  });
+
+  it("gives no box to applied, failed or stale findings (FR-18)", () => {
+    render(
+      <AuditRun
+        audit={audit([withSteps(1, { status: "applied" }), withSteps(2, { status: "failed" }), withSteps(3, { status: "stale" })])}
+      />,
+    );
+    for (const id of [1, 2, 3]) expect(box(id)).toBeNull();
+  });
+
+  it("shows noted findings as handled in chat with no box; an empty note is not a note (FR-07)", () => {
+    render(<AuditRun audit={audit([withSteps(1, { note: "Spurðu Jón" }), withSteps(2, { note: "" })])} />);
+    expect(box(1)).toBeNull();
+    expect(screen.getAllByText("has note — handled in chat")).toHaveLength(1); // catches "" counted as noted
+    expect(box(2)).not.toBeNull();
+  });
+
+  it("brings the box back when the note is cleared on the page, and removes it when a note is added", async () => {
+    saveAuditNote.mockImplementation(async () => ({ ok: true, data: {} as Finding }));
+    render(<AuditRun audit={audit([withSteps(1, { note: "old" }), withSteps(2)])} />);
+    const first = screen.getAllByRole("button", { name: "Edit note" })[0];
+    fireEvent.click(first);
+    const area = screen.getByLabelText("Note");
+    fireEvent.change(area, { target: { value: "" } });
+    fireEvent.blur(area);
+    await waitFor(() => expect(box(1)).not.toBeNull()); // catches note state kept only in the box
+    fireEvent.click(screen.getAllByRole("button", { name: "Add note" })[1]);
+    const area2 = screen.getByLabelText("Note");
+    fireEvent.change(area2, { target: { value: "bíða" } });
+    fireEvent.blur(area2);
+    await waitFor(() => expect(box(2)).toBeNull());
+  });
+
+  it("sends only the ticked findings (opt-out), by id", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3)])} />);
+    fireEvent.click(box(2) as HTMLInputElement);
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(applyAudit).toHaveBeenCalledTimes(1));
+    expect(applyAudit).toHaveBeenCalledWith(7, [
+      { finding_id: 1, scale_tickets: [] },
+      { finding_id: 3, scale_tickets: [] },
+    ]); // catches sending unticked, noted or non-open findings
+  });
+
+  it("never sends a noted finding", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
+    render(<AuditRun audit={audit([withSteps(1, { note: "x" }), withSteps(2)])} />);
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(applyAudit).toHaveBeenCalled());
+    expect((applyAudit.mock.calls[0][1] as ApplyItem[]).map((i) => i.finding_id)).toEqual([2]);
+  });
+
+  it("calls once on a double click and disables Apply while it runs", async () => {
+    let finish: (v: Applied) => void = () => {};
+    applyAudit.mockImplementation(() => new Promise<Applied>((r) => (finish = r)));
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    fireEvent.click(applyBtn());
+    expect(applyAudit).toHaveBeenCalledTimes(1); // catches no in-flight guard
+    expect(applyBtn().disabled).toBe(true);
+    await act(async () => finish({ ok: true, data: audit([withSteps(1, { status: "applied" })]) }));
+  });
+
+  it("disables Apply when every box is unticked", () => {
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(box(1) as HTMLInputElement);
+    expect(applyBtn().disabled).toBe(true);
+  });
+
+  const scale: Step = { kind: "scale_day", day: "2026-11-02", candidates: ["A-1", "A-2", "A-3"] };
+  const tick = (k: string) => screen.getByRole("checkbox", { name: `Give extra time to ${k}` }) as HTMLInputElement;
+
+  it("lists scale candidates as boxes, none ticked, and sends the ticked keys", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", check: "day_not_8h", steps: [scale] })])} />);
+    for (const k of ["A-1", "A-2", "A-3"]) expect(tick(k).checked).toBe(false); // catches default-all-ticked
+    fireEvent.click(tick("A-3"));
+    fireEvent.click(tick("A-1"));
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(applyAudit).toHaveBeenCalled());
+    expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 5, scale_tickets: ["A-1", "A-3"] }]);
+  });
+
+  it("unticking a scale candidate removes it again", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] })])} />);
+    fireEvent.click(tick("A-2"));
+    fireEvent.click(tick("A-2"));
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(applyAudit).toHaveBeenCalled());
+    expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 5, scale_tickets: [] }]);
+  });
+
+  it("shows the audit the daemon returns: applied results, failed error, stale", async () => {
+    const result = { done: ["x"], created_keys: ["GENAI-2301"], new_block_ids: [88, 89] };
+    applyAudit.mockResolvedValue({
+      ok: true,
+      data: audit([
+        withSteps(1, { status: "applied", result }),
+        withSteps(2, { status: "failed", error: "Jira said no" }),
+        withSteps(3, { status: "stale", error: "changed since audit, ask in chat" }),
+      ]),
+    });
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3)])} />);
+    fireEvent.click(applyBtn());
+    expect(await screen.findByText("Applied")).toBeTruthy();
+    expect(screen.getByText("Failed").className).toContain("au-chip--failed");
+    expect(screen.getByText("Stale").className).toContain("au-chip--stale");
+    expect(screen.getByText("Jira said no")).toBeTruthy();
+    expect(screen.getByText("changed since audit, ask in chat")).toBeTruthy();
+    expect(document.querySelector(".au-result")?.textContent).toContain("GENAI-2301");
+    expect(document.querySelector(".au-result")?.textContent).toContain("88");
+    expect(document.querySelector(".au-result")?.textContent).toContain("89");
+    for (const id of [1, 2, 3]) expect(box(id)).toBeNull();
+  });
+
+  it("shows no result line for an applied finding that produced nothing new", async () => {
+    applyAudit.mockResolvedValue({
+      ok: true,
+      data: audit([withSteps(1, { status: "applied", result: { done: ["x"], created_keys: [], new_block_ids: [] } })]),
+    });
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    await screen.findByText("Applied");
+    expect(document.querySelector(".au-result")).toBeNull();
+  });
+
+  it("shows the apply error and keeps the page as it was (catches swallowed error)", async () => {
+    applyAudit.mockResolvedValue({ ok: false, error: "audit 7 is already being applied" });
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    expect((await screen.findByRole("alert")).textContent).toContain("audit 7 is already being applied");
+    expect(screen.getByText("Open")).toBeTruthy();
+    expect(box(1)?.checked).toBe(true);
+    expect(applyBtn().disabled).toBe(false); // can retry
   });
 });
