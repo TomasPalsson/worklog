@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuditRun } from "@/components/AuditRun";
+import { DaemonError } from "@/lib/daemon";
 import { fetchAudit } from "@/lib/daemonAudit";
 
 export const metadata = {
@@ -12,14 +13,29 @@ export const dynamic = "force-dynamic";
 export default async function AuditRunPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const audit = await fetchAudit(id).catch((err) => {
+  let audit;
+  try {
+    audit = await fetchAudit(id);
+  } catch (err) {
+    if (err instanceof DaemonError && err.status === 404) notFound();
     console.error("Audit: fetch failed", err);
-    return null;
-  });
-  if (!audit) notFound();
+    return (
+      <>
+        <Link className="au-back" href="/audit" prefetch={false}>
+          ← All audits
+        </Link>
+        <div className="au-state" role="alert">
+          <p>Couldn’t load this audit: {(err as Error).message}</p>
+          <Link className="au-back" href={`/audit/${id}`} prefetch={false}>
+            Retry
+          </Link>
+        </div>
+      </>
+    );
+  }
   return (
     <>
-      <Link href="/audit" prefetch={false}>
+      <Link className="au-back" href="/audit" prefetch={false}>
         ← All audits
       </Link>
       <h1>

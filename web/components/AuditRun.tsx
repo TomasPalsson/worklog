@@ -2,14 +2,27 @@
 
 import { useState } from "react";
 import { saveAuditNote } from "@/app/actions-audit";
-import { type Audit, type BlockRef, type Finding, type Step, type TicketRef, TARGET_DAY_SECONDS } from "@/lib/audit_contract";
+import { type Audit, type BlockFingerprint, type BlockRef, type Finding, type Step, type TicketRef, TARGET_DAY_SECONDS } from "@/lib/audit_contract";
+import { formatRange } from "@/lib/format";
 import { shortDay } from "./Unbilled";
 
 const hours = (s: number) => `${Number((s / 3600).toFixed(2))}`;
 
-function block(b: BlockRef): string {
-  if (b.ref === "id") return `block ${b.id}`;
-  return `the ${b.ref === "split_head" ? "first" : "second"} half of the split in step ${b.step}`;
+type Ctx = { steps: Step[]; expect: BlockFingerprint[] };
+
+function blockId(b: BlockRef, steps: Step[]): number | null {
+  if (b.ref === "id") return b.id;
+  const origin = steps[b.step];
+  return origin && "block" in origin ? blockId(origin.block, steps) : null;
+}
+
+function block(b: BlockRef, { steps, expect }: Ctx): string {
+  const id = blockId(b, steps);
+  const fp = expect.find((e) => e.block_id === id);
+  const named = id === null ? `the split in step ${b.ref === "id" ? "?" : b.step}` : `block ${id}`;
+  const when = fp ? ` (${formatRange(fp.started_at, fp.ended_at)})` : "";
+  if (b.ref === "id") return `${named}${when}`;
+  return `the ${b.ref === "split_head" ? "first" : "second"} part of ${named}${when}`;
 }
 
 function ticket(t: TicketRef): string {
@@ -18,18 +31,21 @@ function ticket(t: TicketRef): string {
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function describeStep(s: Step): string {
+export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerprint[] = []): string {
+  const c = { steps, expect };
   switch (s.kind) {
     case "assign":
-      return s.ticket ? upper(`put ${block(s.block)} on ${ticket(s.ticket)}`) : upper(`take ${block(s.block)} off its ticket`);
+      return s.ticket
+        ? upper(`move ${block(s.block, c)} to ${ticket(s.ticket)}`)
+        : upper(`take ${block(s.block, c)} off its ticket`);
     case "split":
-      return upper(`split ${block(s.block)} after ${s.first_minutes} min`);
+      return upper(`split ${block(s.block, c)} after ${s.first_minutes} min`);
     case "duration":
-      return upper(`make ${block(s.block)} ${s.minutes} min long`);
+      return upper(`make ${block(s.block, c)} ${s.minutes} min long`);
     case "describe":
-      return upper(`describe ${block(s.block)} as “${s.description}”`);
+      return upper(`describe ${block(s.block, c)} as “${s.description}”`);
     case "personal":
-      return upper(`mark ${block(s.block)} ${s.is_personal ? "personal" : "as work"}`);
+      return upper(`mark ${block(s.block, c)} ${s.is_personal ? "personal" : "as work"}`);
     case "pin_hours":
       return s.seconds === null
         ? `Remove the pin on ${ticket(s.ticket)} for ${s.day}`
@@ -94,7 +110,7 @@ function FindingCard({ f }: { f: Finding }) {
       {f.steps.length > 0 && (
         <ol className="au-steps">
           {f.steps.map((s, i) => (
-            <li key={i}>{describeStep(s)}</li>
+            <li key={i}>{describeStep(s, f.steps, f.expect)}</li>
           ))}
         </ol>
       )}

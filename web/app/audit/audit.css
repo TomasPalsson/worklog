@@ -41,3 +41,22 @@
 .au-note textarea { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: inherit; }
 .au-error { margin: 0; font-size: 13px; }
 .au-empty { color: var(--fg); }
+
+.au-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  text-decoration: none;
+}
+.au-state { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+@media (hover: hover) {
+  .au-back:hover { border-color: var(--border); background: var(--bg-hover, rgba(127, 127, 127, 0.15)); }
+  .au-note textarea:hover { border-color: var(--fg); background: var(--bg-hover, rgba(127, 127, 127, 0.08)); }
+  .au-list a:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); }
+}
+.au-back:active { transform: translateY(1px); }
