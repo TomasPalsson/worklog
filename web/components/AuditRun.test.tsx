@@ -2,7 +2,7 @@
 // Mocks only the server-action boundary.
 
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Audit, Finding, Step } from "@/lib/audit_contract";
 
 type Saved = { ok: true; data: Finding } | { ok: false; error: string };
@@ -63,16 +63,16 @@ describe("describeStep", () => {
     expect(describeStep({ kind: "personal", block: b, is_personal: true })).toBe("Mark block 12 personal");
     expect(describeStep({ kind: "personal", block: b, is_personal: false })).toBe("Mark block 12 as work");
     expect(describeStep({ kind: "pin_hours", day: "2026-11-02", ticket: { ref: "key", key: "ABC-1" }, seconds: 5400 })).toBe(
-      "Pin 1.5 h on ABC-1 for 2026-11-02",
+      "Pin 1.5 h on ABC-1 for Mon 2 Nov",
     );
     expect(describeStep({ kind: "pin_hours", day: "2026-11-02", ticket: { ref: "key", key: "ABC-1" }, seconds: null })).toBe(
-      "Remove the pin on ABC-1 for 2026-11-02",
+      "Remove the pin on ABC-1 for Mon 2 Nov",
     );
     expect(describeStep({ kind: "create_ticket", summary: "Nýtt verk", description: "", account_id: "5" })).toBe(
       "Create ticket “Nýtt verk”",
     );
     expect(describeStep({ kind: "scale_day", day: "2026-11-02", candidates: ["A-1", "A-2"] })).toBe(
-      "Scale 2026-11-02 to 8 h across A-1, A-2",
+      "Scale Mon 2 Nov to 8 h across A-1, A-2",
     );
   });
 
@@ -136,12 +136,12 @@ describe("AuditRun", () => {
     expect(screen.getByText("Odd text").getAttribute("title")).toBe("weird_text");
     expect(screen.getByText("Lagaði þýðingu á æfingu")).toBeTruthy();
     expect(screen.getByText("Split block 4 after 30 min")).toBeTruthy();
-    expect(screen.getByText("stale").className).toContain("au-chip--stale");
+    expect(screen.getByText("Stale").className).toContain("au-chip--stale");
   });
 
   it("shows the failure message of a failed finding", () => {
     render(<AuditRun audit={audit([finding({ status: "failed", error: "Jira said no" })])} />);
-    expect(screen.getByText("failed")).toBeTruthy();
+    expect(screen.getByText("Failed")).toBeTruthy();
     expect(screen.getByText("Jira said no")).toBeTruthy();
   });
 
@@ -243,6 +243,35 @@ describe("note save state", () => {
     expect(status().textContent).toBe("");
   });
 
+  it("clears Saved after 2 s", async () => {
+    const real = globalThis.setTimeout;
+    const timers: { fn: () => void; ms: number }[] = [];
+    globalThis.setTimeout = ((fn: () => void, ms: number) => {
+      timers.push({ fn, ms });
+      return 0;
+    }) as never;
+    try {
+      render(<AuditRun audit={audit([finding({ id: 9 })])} />);
+      const box = screen.getByLabelText("Note");
+      fireEvent.change(box, { target: { value: "x" } });
+      await act(async () => void fireEvent.blur(box));
+      const status = () => document.querySelector(".au-save") as HTMLElement;
+      expect(status().textContent).toBe("Saved");
+      const t = timers.find((x) => x.ms === 2000);
+      expect(t).toBeTruthy();
+      await act(async () => t?.fn());
+      expect(status().textContent).toBe("");
+    } finally {
+      globalThis.setTimeout = real;
+    }
+  });
+
+  it("shows nothing on a blur with unchanged text", () => {
+    render(<AuditRun audit={audit([finding({ id: 9, note: "same" })])} />);
+    fireEvent.blur(screen.getByLabelText("Note"));
+    expect((document.querySelector(".au-save") as HTMLElement).textContent).toBe("");
+  });
+
   it("does not claim Saved when the save failed", async () => {
     saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "nope" }));
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
@@ -316,13 +345,44 @@ describe("audit run page header", () => {
       ]),
       period: { kind: "day", start: "2026-11-03", end: "2026-11-03" },
     });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2026-11-03");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tue 3 Nov");
     expect(document.querySelector(".au-counts")?.textContent).toBe("3 findings · 2 open · 1 noted");
   });
 
   it("shows the range for a week and the singular count", async () => {
     await page(audit([finding({ status: "open" })]));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2026-11-02 – 2026-11-08");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Mon 2 Nov – Sun 8 Nov");
     expect(document.querySelector(".au-counts")?.textContent).toBe("1 finding · 1 open · 0 noted");
+  });
+});
+
+describe("period and status words", () => {
+  it("writes the list period in the short day format", () => {
+    render(
+      <AuditList
+        audits={[{ id: 1, created_at: "x", period: { kind: "week", start: "2026-11-02", end: "2026-11-08" }, findings: 1, open: 1, noted: 0 }]}
+      />,
+    );
+    expect(screen.getByText("Mon 2 Nov – Sun 8 Nov")).toBeTruthy();
+  });
+
+  it("gives every status, open included, a sentence-case word and an icon or dot", () => {
+    render(
+      <AuditRun
+        audit={audit(["open", "applied", "failed", "stale"].map((st, i) => finding({ id: i + 1, status: st as Finding["status"] })))}
+      />,
+    );
+    const chips = [...document.querySelectorAll(".au-chip")];
+    expect(chips.map((c) => c.textContent)).toEqual(["Open", "Applied", "Failed", "Stale"]);
+    for (const c of chips) expect(c.querySelector("svg, .au-dot")).toBeTruthy();
+  });
+
+  it("shows the note-save error with an icon", async () => {
+    saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "nope" }));
+    render(<AuditRun audit={audit([finding({ id: 9 })])} />);
+    const box = screen.getByLabelText("Note");
+    fireEvent.change(box, { target: { value: "x" } });
+    fireEvent.blur(box);
+    expect((await screen.findByRole("alert")).querySelector("svg")).toBeTruthy();
   });
 });

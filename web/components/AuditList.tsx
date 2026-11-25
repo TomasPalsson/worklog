@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { AuditListItem } from "@/lib/audit_contract";
 import { DayIcon, FlagIcon } from "./icons";
+import { shortDay } from "./Unbilled";
 
 export const findingsLabel = (n: number) => `${n} finding${n === 1 ? "" : "s"}`;
 
 export const periodLabel = (a: Pick<AuditListItem, "period">) =>
-  a.period.start === a.period.end ? a.period.start : `${a.period.start} – ${a.period.end}`;
+  a.period.start === a.period.end ? shortDay(a.period.start) : `${shortDay(a.period.start)} – ${shortDay(a.period.end)}`;
 
 export function AuditList({ audits }: { audits: AuditListItem[] | null }) {
   if (!audits) {

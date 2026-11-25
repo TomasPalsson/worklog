@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { saveAuditNote } from "@/app/actions-audit";
 import {
   type Audit,
@@ -89,20 +89,28 @@ export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerpri
       return upper(`mark ${block(s.block, c)} ${s.is_personal ? "personal" : "as work"}`);
     case "pin_hours":
       return s.seconds === null
-        ? `Remove the pin on ${ticket(s.ticket)} for ${s.day}`
-        : `Pin ${hours(s.seconds)} h on ${ticket(s.ticket)} for ${s.day}`;
+        ? `Remove the pin on ${ticket(s.ticket)} for ${shortDay(s.day)}`
+        : `Pin ${hours(s.seconds)} h on ${ticket(s.ticket)} for ${shortDay(s.day)}`;
     case "create_ticket":
       return `Create ticket “${s.summary}”`;
     case "scale_day":
-      return `Scale ${s.day} to ${hours(TARGET_DAY_SECONDS)} h across ${s.candidates.join(", ")}`;
+      return `Scale ${shortDay(s.day)} to ${hours(TARGET_DAY_SECONDS)} h across ${s.candidates.join(", ")}`;
   }
 }
+
+const SAVED_MS = 2000;
 
 function NoteBox({ finding }: { finding: Finding }) {
   const [value, setValue] = useState(finding.note ?? "");
   const [saved, setSaved] = useState(finding.note ?? "");
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (state !== "saved") return;
+    const t = setTimeout(() => setState("idle"), SAVED_MS);
+    return () => clearTimeout(t);
+  }, [state]);
 
   async function save() {
     if (value === saved) return;
@@ -122,7 +130,7 @@ function NoteBox({ finding }: { finding: Finding }) {
     <div className="au-note">
       <div className="au-note-head">
         <label htmlFor={`au-note-${finding.id}`}>Note</label>
-        <span className="au-save" aria-live="polite">
+        <span className={`au-save${state === "saved" ? " au-save--saved" : ""}`} aria-live="polite">
           {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}
         </span>
       </div>
@@ -138,6 +146,7 @@ function NoteBox({ finding }: { finding: Finding }) {
       />
       {error && (
         <p className="au-error" role="alert">
+          <FlagIcon size={14} />
           Couldn’t save the note: {error}
         </p>
       )}
@@ -156,8 +165,8 @@ function FindingCard({ f }: { f: Finding }) {
           {label}
         </span>
         <span className={`au-chip au-chip--${f.status}`}>
-          {Icon && <Icon size={14} />}
-          {f.status}
+          {Icon ? <Icon size={14} /> : <span className="au-dot" aria-hidden="true" />}
+          {f.status[0].toUpperCase() + f.status.slice(1)}
         </span>
       </div>
       {f.evidence.length > 0 && (
@@ -180,7 +189,12 @@ function FindingCard({ f }: { f: Finding }) {
           </ol>
         </>
       )}
-      {f.error && <p className="au-error">{f.error}</p>}
+      {f.error && (
+        <p className="au-error">
+          <FlagIcon size={14} />
+          {f.error}
+        </p>
+      )}
       <NoteBox finding={f} />
     </li>
   );
