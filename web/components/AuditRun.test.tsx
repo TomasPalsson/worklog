@@ -610,15 +610,41 @@ describe("approve and apply", () => {
   it("unticking a scale candidate removes it again", async () => {
     applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
     render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] })])} />);
+    fireEvent.click(tick("A-1"));
     fireEvent.click(tick("A-2"));
     fireEvent.click(tick("A-2"));
     fireEvent.click(applyBtn());
     await waitFor(() => expect(applyAudit).toHaveBeenCalled());
-    expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 5, scale_tickets: [] }]);
+    expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 5, scale_tickets: ["A-1"] }]);
+  });
+
+  it("asks for a ticket on a ticked scale finding with none picked, and neither counts nor sends it", () => {
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] }), withSteps(1)])} />);
+    expect(screen.getByText("Pick at least one ticket")).toBeTruthy();
+    expect(applyBtn().textContent).toBe("Apply 1 approved"); // catches counting the unpicked scale finding
+    fireEvent.click(tick("A-1"));
+    expect(screen.queryByText("Pick at least one ticket")).toBeNull();
+    expect(applyBtn().textContent).toBe("Apply 2 approved");
+    fireEvent.click(tick("A-1"));
+    expect(applyBtn().textContent).toBe("Apply 1 approved");
+  });
+
+  it("does not nag about tickets once the scale finding is opted out", () => {
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] })])} />);
+    fireEvent.click(box(5) as HTMLInputElement);
+    expect(screen.queryByText("Pick at least one ticket")).toBeNull();
+  });
+
+  it("sends only the picked scale finding when another has none picked", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] }), withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(applyAudit).toHaveBeenCalled());
+    expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 1, scale_tickets: [] }]);
   });
 
   it("shows the audit the daemon returns: applied results, failed error, stale", async () => {
-    const result = { done: ["x"], created_keys: ["GENAI-2301"], new_block_ids: [88, 89] };
+    const result = { done: [], created_keys: ["GENAI-2301"], new_block_ids: [88, 89] };
     applyAudit.mockResolvedValue({
       ok: true,
       data: audit([
@@ -634,9 +660,8 @@ describe("approve and apply", () => {
     expect(screen.getByText("Stale").className).toContain("au-chip--stale");
     expect(screen.getByText("Jira said no")).toBeTruthy();
     expect(screen.getByText(/Changed since the audit — ask in chat\./)).toBeTruthy();
-    expect(document.querySelector(".au-result")?.textContent).toContain("GENAI-2301");
-    expect(document.querySelector(".au-result")?.textContent).toContain("88");
-    expect(document.querySelector(".au-result")?.textContent).toContain("89");
+    expect(document.querySelector(".au-result")?.textContent).toContain("New blocks 88, 89");
+    expect(document.querySelector(".au-result")?.textContent).toContain("Created GENAI-2301");
     for (const id of [1, 2, 3]) expect(box(id)).toBeNull();
   });
 
@@ -684,7 +709,8 @@ describe("approve and apply", () => {
     fireEvent.click(applyBtn());
     expect(applyBtn().textContent).toBe("Applying…");
     expect(screen.queryByText("Tick at least one finding")).toBeNull();
-    expect(document.querySelector(".au-apply")?.getAttribute("aria-live")).toBe("polite");
+    expect(document.querySelector(".au-outcome")?.getAttribute("aria-live")).toBe("polite");
+    expect(document.querySelector(".au-apply")?.getAttribute("aria-live")).toBeNull(); // not the whole bar
     await act(async () => finish({ ok: true, data: audit([withSteps(1, { status: "applied" })]) }));
   });
 
@@ -700,18 +726,134 @@ describe("approve and apply", () => {
     expect(document.querySelector(".au-result svg")).toBeTruthy();
   });
 
-  it("lists every done line on an applied finding, with keys and new blocks", () => {
-    const result = { done: ["block 42183 → GENAI-2205", "pinned 1.5 h"], created_keys: ["G-1"], new_block_ids: [9] };
-    render(<AuditRun audit={audit([withSteps(1, { status: "applied", result })])} />);
-    const lines = [...document.querySelectorAll(".au-result li")].map((l) => l.textContent);
-    expect(lines).toEqual(["block 42183 → GENAI-2205", "pinned 1.5 h", "Created G-1", "New block 9"]); // catches showing only keys/ids
+  const at = (h: number, m: number) => new Date(2026, 10, 2, h, m).toISOString();
+  const fpOf = (id: number, a: [number, number], b: [number, number]) => ({
+    block_id: id,
+    started_at: at(...a),
+    ended_at: at(...b),
+    jira_issue: null,
+  });
+  const lines = () => [...document.querySelectorAll(".au-result li")].map((l) => l.textContent);
+  const applied = (steps: Step[], expectFp: ReturnType<typeof fpOf>[], result: Partial<Finding["result"] & object>) =>
+    withSteps(1, {
+      status: "applied",
+      steps,
+      expect: expectFp,
+      result: { done: steps.map(() => "raw"), created_keys: [], new_block_ids: [], ...result },
+    });
+
+  it("words a move from the step and the block time, not the daemon text", () => {
+    const steps: Step[] = [{ kind: "assign", block: { ref: "id", id: 1 }, ticket: { ref: "key", key: "GENAI-2265" } }];
+    render(<AuditRun audit={audit([applied(steps, [fpOf(1, [9, 0], [11, 0])], {})])} />);
+    expect(lines()).toEqual(["Moved 09:00–11:00 to GENAI-2265"]);
+  });
+
+  it("words a split with both halves and does not repeat the new block", () => {
+    const steps: Step[] = [{ kind: "split", block: { ref: "id", id: 2 }, first_minutes: 60 }];
+    render(<AuditRun audit={audit([applied(steps, [fpOf(2, [11, 0], [13, 0])], { new_block_ids: [9] })])} />);
+    expect(lines()).toEqual(["Split 11:00–13:00 into 11:00–12:00 and 12:00–13:00"]); // catches a duplicate "New block 9"
+  });
+
+  it("still lists new blocks when no split step explains them", () => {
+    const steps: Step[] = [{ kind: "assign", block: { ref: "id", id: 1 }, ticket: null }];
+    render(<AuditRun audit={audit([applied(steps, [fpOf(1, [9, 0], [10, 0])], { new_block_ids: [9, 10] })])} />);
+    expect(lines()).toEqual(["Took 09:00–10:00 off its ticket", "New blocks 9, 10"]);
+  });
+
+  it("words a created ticket from created_keys, once", () => {
+    const steps: Step[] = [{ kind: "create_ticket", summary: "S", description: "", account_id: "5" }];
+    render(<AuditRun audit={audit([applied(steps, [], { created_keys: ["GENAI-2301"] })])} />);
+    expect(lines()).toEqual(["Created GENAI-2301"]);
+  });
+
+  it("falls back to the daemon text when a step can't be worded", () => {
+    const steps: Step[] = [{ kind: "scale_day", day: "2026-11-19", candidates: ["A-1"] }];
+    render(<AuditRun audit={audit([applied(steps, [], { done: ["scaled something"] })])} />);
+    expect(lines()).toEqual(["scaled something"]); // no ticks known on a fresh page load
+  });
+
+  const scaleApplied = async (ticks: string[], candidates: string[]) => {
+    const steps: Step[] = [{ kind: "scale_day", day: "2026-11-19", candidates }];
+    applyAudit.mockResolvedValue({ ok: true, data: audit([applied(steps, [], {})]) });
+    render(<AuditRun audit={audit([finding({ id: 1, title: "F1", steps })])} />);
+    for (const k of ticks) fireEvent.click(tick(k));
+    fireEvent.click(applyBtn());
+    await screen.findByText("Applied");
+  };
+
+  it("words a scale with the ticked tickets: two joined with and", async () => {
+    await scaleApplied(["GENAI-2205", "GENAI-2253"], ["GENAI-2205", "GENAI-2253", "GENAI-9"]);
+    expect(lines()).toEqual(["Scaled Thu 19 Nov to 8 h across GENAI-2205 and GENAI-2253"]);
+  });
+
+  it("words a scale with one ticket and with three", async () => {
+    await scaleApplied(["A-1"], ["A-1", "A-2"]);
+    expect(lines()).toEqual(["Scaled Thu 19 Nov to 8 h across A-1"]);
+    cleanup();
+    await scaleApplied(["A-1", "A-2", "A-3"], ["A-1", "A-2", "A-3"]);
+    expect(lines()).toEqual(["Scaled Thu 19 Nov to 8 h across A-1, A-2 and A-3"]);
   });
 
   it("keeps the done lines of a failed finding next to its error", () => {
-    const result = { done: ["block 4 split"], created_keys: [], new_block_ids: [] };
-    render(<AuditRun audit={audit([withSteps(1, { status: "failed", result, error: "Jira said no" })])} />);
-    expect(document.querySelector(".au-result--kept li")?.textContent).toBe("block 4 split");
+    const steps: Step[] = [{ kind: "assign", block: { ref: "id", id: 1 }, ticket: { ref: "key", key: "A-1" } }];
+    const f = applied(steps, [fpOf(1, [9, 0], [10, 0])], {});
+    render(<AuditRun audit={audit([{ ...f, status: "failed", error: "Jira said no" }])} />);
+    expect(document.querySelector(".au-result--kept li")?.textContent).toBe("Moved 09:00–10:00 to A-1");
     expect(screen.getByText("Jira said no")).toBeTruthy();
+  });
+
+  it("shows one outcome line after applying, counting only what was sent", async () => {
+    applyAudit.mockResolvedValue({
+      ok: true,
+      data: audit([
+        withSteps(1, { status: "applied" }),
+        withSteps(2, { status: "applied" }),
+        withSteps(3, { status: "failed", error: "x" }),
+        withSteps(4, { status: "stale" }),
+        withSteps(5, { status: "applied" }), // not sent: noted
+      ]),
+    });
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3), withSteps(4), withSteps(5, { note: "n" })])} />);
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(document.querySelector(".au-outcome")?.textContent).toBe("2 applied · 1 failed · 1 stale"));
+  });
+
+  it("focuses the first sent finding after applying", async () => {
+    applyAudit.mockResolvedValue({
+      ok: true,
+      data: audit([withSteps(1, { day: "2026-11-04", status: "applied" }), withSteps(2, { day: "2026-11-02", status: "applied" })]),
+    });
+    render(<AuditRun audit={audit([withSteps(1, { day: "2026-11-04" }), withSteps(2, { day: "2026-11-02" })])} />);
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(document.activeElement?.id).toBe("au-f-2")); // earliest day, not first in storage order
+  });
+
+  it("refreshes the header counts from the returned audit", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([withSteps(1, { status: "applied" }), withSteps(2)]) });
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2)])} />);
+    expect(document.querySelector(".au-counts")?.textContent).toBe("2 findings · 2 open · 0 noted");
+    fireEvent.click(applyBtn());
+    await waitFor(() => expect(document.querySelector(".au-counts")?.textContent).toBe("2 findings · 1 open · 0 noted"));
+  });
+
+  it("counts a note saved on the page in the header", async () => {
+    saveAuditNote.mockResolvedValue({ ok: true, data: {} as Finding });
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    const area = screen.getByLabelText("Note");
+    fireEvent.change(area, { target: { value: "x" } });
+    fireEvent.blur(area);
+    await waitFor(() => expect(document.querySelector(".au-counts")?.textContent).toBe("1 finding · 1 open · 1 noted"));
+  });
+
+  it("shows the ticket title beside the key when the evidence carries one", () => {
+    render(
+      <AuditRun
+        audit={audit([finding({ id: 5, evidence: ["A-1: Þýðing á vef"], steps: [{ kind: "scale_day", day: "2026-11-02", candidates: ["A-1", "A-2"] }] })])}
+      />,
+    );
+    expect(screen.getByText("Þýðing á vef")).toBeTruthy();
+    expect(document.querySelectorAll(".au-scale-title")).toHaveLength(1); // none invented for A-2
   });
 
   it("explains a stale finding and does not echo the raw reason", () => {

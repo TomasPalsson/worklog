@@ -114,7 +114,13 @@
   padding: 12px 0;
   background: var(--bg);
   border-top: 1px solid var(--border-strong);
+  box-shadow: var(--elevation-1);
 }
+.au-apply::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; background: linear-gradient(to top, var(--bg), transparent); pointer-events: none; }
+.au-outcome { font-size: 13px; font-weight: 600; color: var(--fg); }
+.au-pick { font-size: 13px; color: var(--amber-ink); }
+.au-scale-title { font-weight: 400; color: var(--fg-muted); }
+.au-finding:focus-visible { outline: none; box-shadow: var(--ring); }
 .au-apply-btn { min-height: 36px; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: filter 140ms ease-out, transform 120ms ease-out, opacity 140ms ease-out; }
 .au-apply-btn:active:not(:disabled) { transform: scale(0.97); }
 .au-apply-btn.action-btn:disabled { opacity: 1; background: var(--bg-sunk); border-color: var(--border-strong); color: var(--fg-muted); cursor: not-allowed; }
