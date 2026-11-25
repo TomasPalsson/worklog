@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { applyAudit, saveAuditNote } from "@/app/actions-audit";
+import { ApplyBar, ApproveRow, type Approval, Result, useApply } from "./AuditApply";
+import { saveAuditNote } from "@/app/actions-audit";
 import {
   type ApplyItem,
   type Audit,
@@ -194,58 +195,6 @@ function NoteBox({ finding, onSaved }: { finding: Finding; onSaved: (note: strin
   );
 }
 
-type Approval = {
-  ticked: boolean;
-  onTick: () => void;
-  scale: string[];
-  onScale: (key: string) => void;
-};
-
-function Result({ f }: { f: Finding }) {
-  const keys = f.result?.created_keys ?? [];
-  const ids = f.result?.new_block_ids ?? [];
-  if (keys.length === 0 && ids.length === 0) return null;
-  return (
-    <p className="au-result">
-      <LoggedIcon size={14} />
-      {keys.length > 0 && `Created ${keys.join(", ")}`}
-      {keys.length > 0 && ids.length > 0 && " · "}
-      {ids.length > 0 && `New block${ids.length === 1 ? "" : "s"} ${ids.join(", ")}`}
-    </p>
-  );
-}
-
-function ApproveRow({ f, noted, a }: { f: Finding; noted: boolean; a: Approval }) {
-  if (f.status !== "open" || f.steps.length === 0) return null;
-  if (noted) return <p className="au-handled">
-      <TasksIcon size={14} />
-      Has a note — handled in chat
-    </p>;
-  return (
-    <div className="au-approve">
-      <label>
-        <input type="checkbox" checked={a.ticked} onChange={a.onTick} aria-label={`Approve ${f.title}`} />
-        Approve
-      </label>
-      {f.steps.map((s) =>
-        s.kind === "scale_day"
-          ? s.candidates.map((k) => (
-              <label key={k}>
-                <input
-                  type="checkbox"
-                  checked={a.scale.includes(k)}
-                  onChange={() => a.onScale(k)}
-                  aria-label={`Give extra time to ${k}`}
-                />
-                {k}
-              </label>
-            ))
-          : null,
-      )}
-    </div>
-  );
-}
-
 function FindingCard({
   f,
   note,
@@ -292,61 +241,29 @@ function FindingCard({
           </ol>
         </>
       )}
-      {f.error && (
+      {f.status === "stale" ? (
         <p className="au-error">
           <FlagIcon size={14} />
-          {f.error}
+          Changed since the audit — ask in chat. The blocks were edited after this audit ran, so nothing was applied.
         </p>
+      ) : (
+        f.error && (
+          <p className="au-error">
+            <FlagIcon size={14} />
+            {f.error}
+          </p>
+        )
       )}
-      {f.status === "applied" && <Result f={f} />}
+      {(f.status === "applied" || f.status === "failed") && <Result f={f} />}
       <ApproveRow f={f} noted={Boolean(note)} a={approval} />
       <NoteBox finding={f} onSaved={onNote} />
     </li>
   );
 }
 
-function useApply(initial: Audit) {
-  const [audit, setAudit] = useState(initial);
-  const [notes, setNotes] = useState<Record<number, string>>({});
-  const [optedOut, setOptedOut] = useState<Set<number>>(new Set());
-  const [scale, setScale] = useState<Record<number, string[]>>({});
-  const [applying, setApplying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const noteOf = (f: Finding) => (f.id in notes ? notes[f.id] : f.note);
-  const applicable = audit.findings.filter((f) => f.status === "open" && f.steps.length > 0 && !noteOf(f));
-  const approved = applicable.filter((f) => !optedOut.has(f.id));
-
-  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const flip = (id: number) =>
-    setOptedOut((o) => {
-      const n = new Set(o);
-      if (!n.delete(id)) n.add(id);
-      return n;
-    });
-
-  async function apply() {
-    if (applying || approved.length === 0) return;
-    const items: ApplyItem[] = approved.map((f) => ({
-      finding_id: f.id,
-      scale_tickets: f.steps.flatMap((s) =>
-        s.kind === "scale_day" ? s.candidates.filter((k) => (scale[f.id] ?? []).includes(k)) : [],
-      ),
-    }));
-    setApplying(true);
-    setError(null);
-    const r = await applyAudit(audit.id, items);
-    setApplying(false);
-    if (!r.ok) return setError(r.error);
-    setAudit(r.data);
-    setNotes({});
-  }
-  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, apply, error };
-}
-
 export function AuditRun({ audit: initial }: { audit: Audit }) {
-  const { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, apply, error } =
-    useApply(initial);
+  const apply = useApply(initial);
+  const { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle } = apply;
 
   if (audit.findings.length === 0) {
     return (
@@ -358,7 +275,6 @@ export function AuditRun({ audit: initial }: { audit: Audit }) {
   }
   const forDay = (day: string) => audit.findings.filter((f) => f.day === day);
   const days = [...new Set(audit.findings.map((f) => f.day))].sort();
-  const reason = approved.length === 0 ? "Tick at least one finding" : null;
   return (
     <>
       {days.map((day) => (
@@ -385,24 +301,7 @@ export function AuditRun({ audit: initial }: { audit: Audit }) {
           </ul>
         </section>
       ))}
-      <div className="au-apply" aria-live="polite">
-        <button
-          type="button"
-          className="action-btn primary au-apply-btn"
-          onClick={apply}
-          disabled={applying || approved.length === 0}
-          title={reason ?? undefined}
-        >
-          {applying ? "Applying…" : `Apply ${approved.length} approved`}
-        </button>
-        {reason && !applying && <span className="au-apply-reason">{reason}</span>}
-        {error && (
-          <p className="au-error" role="alert">
-            <FlagIcon size={14} />
-            Couldn’t apply: {error}
-          </p>
-        )}
-      </div>
+      <ApplyBar a={apply} />
     </>
   );
 }

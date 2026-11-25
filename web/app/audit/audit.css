@@ -117,7 +117,7 @@
 }
 .au-apply-btn { min-height: 36px; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: filter 140ms ease-out, transform 120ms ease-out, opacity 140ms ease-out; }
 .au-apply-btn:active:not(:disabled) { transform: scale(0.97); }
-.au-apply-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.au-apply-btn.action-btn:disabled { opacity: 1; background: var(--bg-sunk); border-color: var(--border-strong); color: var(--fg-muted); cursor: not-allowed; }
 .au-apply-btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .au-apply-reason { font-size: 13px; color: var(--fg-muted); }
 .au-approve { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
@@ -139,4 +139,9 @@
 .au-approve input { accent-color: var(--sage); width: 16px; height: 16px; margin: 0; cursor: pointer; }
 @media (hover: hover) { .au-approve label:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); } }
 .au-handled { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--fg-muted); }
-.au-result { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; font-size: 13px; color: var(--sage-ink); background: var(--sage-bg); border: 1px solid var(--sage); border-radius: var(--radius-sm); }
+.au-result { list-style: none; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 6px 10px; font-size: 13px; color: var(--sage-ink); background: var(--sage-bg); border: 1px solid var(--sage); border-radius: var(--radius-sm); }
+.au-result li { display: flex; align-items: center; gap: 6px; }
+.au-result--kept { color: var(--fg-muted); background: transparent; border-color: var(--border-strong); }
+.au-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.au-scale legend { float: left; margin-right: 8px; padding: 0; font-size: 13px; color: var(--fg-muted); line-height: 32px; }
+@media (max-width: 640px) { .au-apply { bottom: calc(64px + env(safe-area-inset-bottom)); } }

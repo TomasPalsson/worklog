@@ -633,7 +633,7 @@ describe("approve and apply", () => {
     expect(screen.getByText("Failed").className).toContain("au-chip--failed");
     expect(screen.getByText("Stale").className).toContain("au-chip--stale");
     expect(screen.getByText("Jira said no")).toBeTruthy();
-    expect(screen.getByText("changed since audit, ask in chat")).toBeTruthy();
+    expect(screen.getByText(/Changed since the audit — ask in chat\./)).toBeTruthy();
     expect(document.querySelector(".au-result")?.textContent).toContain("GENAI-2301");
     expect(document.querySelector(".au-result")?.textContent).toContain("88");
     expect(document.querySelector(".au-result")?.textContent).toContain("89");
@@ -643,7 +643,7 @@ describe("approve and apply", () => {
   it("shows no result line for an applied finding that produced nothing new", async () => {
     applyAudit.mockResolvedValue({
       ok: true,
-      data: audit([withSteps(1, { status: "applied", result: { done: ["x"], created_keys: [], new_block_ids: [] } })]),
+      data: audit([withSteps(1, { status: "applied", result: { done: [], created_keys: [], new_block_ids: [] } })]),
     });
     render(<AuditRun audit={audit([withSteps(1)])} />);
     fireEvent.click(applyBtn());
@@ -670,9 +670,9 @@ describe("approve and apply", () => {
 
   it("says why Apply is disabled when nothing is ticked, and drops the reason when something is", () => {
     render(<AuditRun audit={audit([withSteps(1)])} />);
-    expect(document.querySelector(".au-apply-reason")).toBeNull();
+    expect(screen.queryByText("Tick at least one finding")).toBeNull();
     fireEvent.click(box(1) as HTMLInputElement);
-    expect(document.querySelector(".au-apply-reason")?.textContent).toBe("Tick at least one finding");
+    expect(screen.getByText("Tick at least one finding")).toBeTruthy();
     expect(applyBtn().getAttribute("title")).toBe("Tick at least one finding");
     expect(applyBtn().textContent).toBe("Apply 0 approved");
   });
@@ -683,7 +683,7 @@ describe("approve and apply", () => {
     render(<AuditRun audit={audit([withSteps(1)])} />);
     fireEvent.click(applyBtn());
     expect(applyBtn().textContent).toBe("Applying…");
-    expect(document.querySelector(".au-apply-reason")).toBeNull();
+    expect(screen.queryByText("Tick at least one finding")).toBeNull();
     expect(document.querySelector(".au-apply")?.getAttribute("aria-live")).toBe("polite");
     await act(async () => finish({ ok: true, data: audit([withSteps(1, { status: "applied" })]) }));
   });
@@ -698,5 +698,60 @@ describe("approve and apply", () => {
       />,
     );
     expect(document.querySelector(".au-result svg")).toBeTruthy();
+  });
+
+  it("lists every done line on an applied finding, with keys and new blocks", () => {
+    const result = { done: ["block 42183 → GENAI-2205", "pinned 1.5 h"], created_keys: ["G-1"], new_block_ids: [9] };
+    render(<AuditRun audit={audit([withSteps(1, { status: "applied", result })])} />);
+    const lines = [...document.querySelectorAll(".au-result li")].map((l) => l.textContent);
+    expect(lines).toEqual(["block 42183 → GENAI-2205", "pinned 1.5 h", "Created G-1", "New block 9"]); // catches showing only keys/ids
+  });
+
+  it("keeps the done lines of a failed finding next to its error", () => {
+    const result = { done: ["block 4 split"], created_keys: [], new_block_ids: [] };
+    render(<AuditRun audit={audit([withSteps(1, { status: "failed", result, error: "Jira said no" })])} />);
+    expect(document.querySelector(".au-result--kept li")?.textContent).toBe("block 4 split");
+    expect(screen.getByText("Jira said no")).toBeTruthy();
+  });
+
+  it("explains a stale finding and does not echo the raw reason", () => {
+    render(<AuditRun audit={audit([withSteps(1, { status: "stale", error: "changed since audit, ask in chat" })])} />);
+    expect(screen.getByText(/Changed since the audit — ask in chat\. The blocks were edited/)).toBeTruthy();
+    expect(screen.queryByText("changed since audit, ask in chat")).toBeNull();
+  });
+
+  it("says Nothing left to apply and hides the button once no open finding can be applied", () => {
+    render(<AuditRun audit={audit([withSteps(1, { status: "applied" }), withSteps(2, { status: "stale" })])} />);
+    expect(screen.getByText("Nothing left to apply")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Apply/ })).toBeNull();
+    expect(screen.queryByText("Tick at least one finding")).toBeNull();
+  });
+
+  it("says Nothing left to apply after a successful apply re-renders", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([withSteps(1, { status: "applied" })]) });
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    expect(await screen.findByText("Nothing left to apply")).toBeTruthy();
+  });
+
+  it("states it is one-shot and points the button at that text", () => {
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    const id = applyBtn().getAttribute("aria-describedby") as string;
+    expect(document.getElementById(id)?.textContent).toBe("Can’t be undone here");
+  });
+
+  it("labels the scale candidates", () => {
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [{ kind: "scale_day", day: "2026-11-02", candidates: ["A-1"] }] })])} />);
+    expect(screen.getByText("Give the extra time to:").tagName).toBe("LEGEND");
+  });
+
+  it("says an open finding without steps has no automatic fix", () => {
+    render(<AuditRun audit={audit([finding({ id: 2, title: "F2" })])} />);
+    expect(screen.getByText("No automatic fix — info only")).toBeTruthy();
+  });
+
+  it("does not claim a fix is missing on an applied finding without steps", () => {
+    render(<AuditRun audit={audit([finding({ id: 2, status: "applied" })])} />);
+    expect(screen.queryByText("No automatic fix — info only")).toBeNull();
   });
 });
