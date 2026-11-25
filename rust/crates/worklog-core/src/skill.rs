@@ -35,6 +35,10 @@ const BUNDLED_FILES: &[(&str, &str)] = &[
         include_str!("../../../../skills/worklog/references/api-reference.md"),
     ),
     (
+        "references/audit.md",
+        include_str!("../../../../skills/worklog/references/audit.md"),
+    ),
+    (
         "references/jira.md",
         include_str!("../../../../skills/worklog/references/jira.md"),
     ),
@@ -196,6 +200,7 @@ mod tests {
         assert!(dir.join("references/state-machine.md").exists());
         assert!(dir.join("references/troubleshooting.md").exists());
         assert!(dir.join("references/jira.md").exists());
+        assert!(dir.join("references/audit.md").exists());
         assert_eq!(r.files.len(), BUNDLED_FILES.len());
     }
 
@@ -297,6 +302,56 @@ mod tests {
             "worklog add",
         ] {
             assert!(jira.contains(phrase), "jira.md missing {phrase:?}");
+        }
+    }
+
+    #[test]
+    fn skill_routes_audit_phrases() {
+        let skill = bundled("SKILL.md");
+        for phrase in [
+            "check last week",
+            "check November",
+            "references/audit.md",
+            "worklog audit create",
+        ] {
+            assert!(skill.contains(phrase), "SKILL.md missing {phrase:?}");
+        }
+        let audit = bundled("references/audit.md");
+        for phrase in [
+            "20th",
+            "19th",
+            "named after the month it ends in",
+            "worklog audit create --file",
+            "worklog audit show --notes",
+        ] {
+            assert!(audit.contains(phrase), "audit.md missing {phrase:?}");
+        }
+    }
+
+    #[test]
+    fn audit_reference_lists_checks() {
+        let audit = bundled("references/audit.md");
+        for id in crate::audit_contract::CHECK_IDS {
+            assert!(
+                audit.contains(&format!("`{id}`")),
+                "audit.md missing check id {id:?}"
+            );
+        }
+        for rule in [
+            "60 min",
+            "150%",
+            "22:00",
+            "7,85h",
+            "15 min",
+            "30 min",
+            "1h",
+            "transcripts",
+            "Jira",
+            "Slack",
+            "calendar",
+            "git",
+        ] {
+            assert!(audit.contains(rule), "audit.md missing {rule:?}");
         }
     }
 }

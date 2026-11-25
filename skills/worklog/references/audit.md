@@ -1,0 +1,86 @@
+---
+name: audit
+description: Audit procedure — check a day, week or billing period of blocks and Tempo lines, store findings with `worklog audit create`, read the Owner's notes back.
+---
+
+# Audit
+
+The Owner says "check last week", "check November", "check yesterday". You find what is wrong, store it as an audit, and the Owner approves it on the Audit page of the web UI. You never apply anything and never write to Tempo or Jira from here.
+
+## Period
+
+- "last week" = Monday to Sunday of the previous week (`kind: week`). A day or date = `kind: day`.
+- A month is the billing period 20th to 19th, named after the month it ends in: "check November" = 20 Oct to 19 Nov (`kind: billing_period`). Resolve to `YYYY-MM-DD` with `date` before anything else.
+
+## Procedure
+
+1. Read every day of the period: `worklog --json day <YYYY-MM-DD>` (blocks, ticket, text, Tempo lines).
+2. Dig the sources below for each day, run the 21 checks, and write one finding per problem per day.
+3. Write the audit JSON to a temp file and store it: `worklog audit create --file <path>` (prints the audit id). A bad check id or a step pointing at a later or wrong-kind step refuses the whole audit with the reason; fix and retry.
+4. Tell the Owner the id and to open the Audit page. Do not apply.
+5. To rework or when asked "what did I note": `worklog audit show --notes` (only findings with a note; add the id for an older audit). A noted finding stays open and is never applied; act on the note by storing a new audit, not by editing the old one.
+
+## Sources
+
+- worklog: blocks, text, events, Tempo lines (`worklog block list`, `worklog --json day`)
+- transcripts: Claude Code session transcripts of the day (what was really worked on)
+- git: commits and branches of the block's folder
+- Jira: ticket summary, status, estimate, logged time, closed date, account (`worklog ticket ...`)
+- calendar: Google Calendar events, absences
+- Slack: read-only, for what the Owner was working on
+
+Billable is judged by the ticket's Tempo account name. Mirres is not reachable. Customer text is Icelandic and shown as typed.
+
+## The 21 checks
+
+| id | Flags | Threshold / rule | Steps |
+|----|-------|------------------|-------|
+| `wrong_ticket` | work on a ticket about something else | session/commit topic differs from ticket summary | assign, create ticket |
+| `text_mismatch` | line text does not match ticket or work | text names work the evidence does not show | describe |
+| `ignored_folder_leak` | work from an ignored folder on the timesheet | block whose events are mostly from an ignored folder | personal, split |
+| `day_not_8h` | workday whose Tempo lines are not 8h | not 8h on Mon-Fri | scale day |
+| `big_unassigned` | work block with no ticket | 60 min or more | assign, split |
+| `mixed_block` | one block holding several jobs | 2 or more projects/sessions, each 15 min or more | split, assign |
+| `weird_text` | broken, vague or ticket-title-copy text | judgement; quote it | describe |
+| `other_customer_text` | text naming a different customer than the ticket's | any other customer name | describe, assign |
+| `short_text` | text too short for an invoice | one word or fewer than 10 letters | describe |
+| `internal_leak_text` | internal words in customer text | "Claude", tool names, chat paste, emoji, secrets | describe |
+| `not_icelandic` | text not in Icelandic | judgement | describe |
+| `done_ticket` | hours on a ticket closed earlier | Done 1 day or more before the work | assign, create ticket |
+| `account_folder_mismatch` | ticket's customer differs from the folder's customer | customer names differ | assign |
+| `over_estimate` | ticket far over its estimate | over 150% of estimate | none (info) |
+| `odd_hours` | weekend or night work | Sat/Sun, or 22:00-06:00 | none (info), personal |
+| `double_counted` | same minutes on two tickets | overlap 15 min or more | duration, split |
+| `pin_far_from_blocks` | a pin far from the blocks' time | differs by more than 1h | pin hours |
+| `jira_time_elsewhere` | Jira has time from outside worklog | Jira time above worklog's synced time | none (info) |
+| `absence_rule` | absence plus work over 7,85h | absence + work above 7,85h | pin hours |
+| `billable_room` | APRÓ-internal time while customer work happened | overlap 30 min or more with customer evidence | assign, pin hours |
+| `personal_misclassified` | personal block that looks like work, or the reverse | folder/ticket says the opposite | personal |
+
+## Audit JSON
+
+```json
+{
+  "period": {"kind": "billing_period", "start": "2026-10-20", "end": "2026-11-19"},
+  "summary": [{"day": "2026-11-20", "work_seconds": 28800, "tempo_seconds": 27000, "billable_seconds": 21600}],
+  "findings": [{
+    "day": "2026-11-20", "check": "big_unassigned",
+    "title": "One plain sentence saying what is wrong",
+    "evidence": ["Claude session 11:23-12:49 genai-infra: SharePoint fix"],
+    "steps": [{"kind": "assign", "block": {"ref": "id", "id": 42183}, "ticket": {"ref": "key", "key": "GENAI-2205"}}],
+    "expect": [{"block_id": 42183, "started_at": "<exact as read>", "ended_at": "<exact as read>", "jira_issue": null}]
+  }]
+}
+```
+
+- `summary`: one row per day, in seconds; the page shows billable % against the 70% target.
+- `expect`: every block the finding touches, copied exactly. Apply marks the finding stale on any mismatch.
+- `steps` (empty = information only), run in order, first failure stops the finding:
+  - `assign` `{block, ticket|null}`, `split` `{block, first_minutes}`, `duration` `{block, minutes}`, `describe` `{block, description}`, `personal` `{block, is_personal}`
+  - `pin_hours` `{day, ticket, seconds|null}`: seconds a multiple of 1800, at least 1800
+  - `create_ticket` `{summary, description, account_id}`
+  - `scale_day` `{day, candidates: [keys]}`: the Owner ticks the tickets on the page; the total is 28800 s
+  - block: `{"ref":"id","id":N}`, or `{"ref":"split_head","step":I}` / `{"ref":"split_tail","step":I}` for a half made by step I (0-based, earlier)
+  - ticket: `{"ref":"key","key":"K-1"}` or `{"ref":"created","step":I}` for an earlier `create_ticket`
+- No delete step: a block that should not be billed becomes personal.
+- Never invent evidence. Information-only checks (`over_estimate`, `jira_time_elsewhere`, `odd_hours`) get empty `steps`.
