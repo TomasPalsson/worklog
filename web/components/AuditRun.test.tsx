@@ -87,7 +87,7 @@ describe("describeStep", () => {
 
   it("names the block time from expect, in local HH:MM–HH:MM", () => {
     expect(describeStep({ kind: "assign", block: { ref: "id", id: 42183 }, ticket: { ref: "key", key: "GENAI-2205" } }, [], fp)).toBe(
-      "Move 08:57–09:22 (block 42183) to GENAI-2205",
+      "Move 08:57–09:22 to GENAI-2205",
     );
   });
 
@@ -104,8 +104,8 @@ describe("describeStep", () => {
       { kind: "duration", block: { ref: "split_head", step: 0 }, minutes: 30 },
       { kind: "assign", block: { ref: "split_tail", step: 0 }, ticket: { ref: "created", step: 1 } },
     ];
-    expect(describeStep(steps[2], steps, f4)).toBe("Move the second part of 09:00–09:30 (block 4) to the ticket from step 2");
-    expect(describeStep(steps[1], steps, f4)).toBe("Make the first part of 09:00–09:30 (block 4) 30 min long");
+    expect(describeStep(steps[2], steps, f4)).toBe("Move the second part of 09:00–09:30 to the ticket from step 2");
+    expect(describeStep(steps[1], steps, f4)).toBe("Make the first part of 09:00–09:30 30 min long");
   });
 });
 
@@ -233,7 +233,7 @@ describe("step references", () => {
 });
 
 describe("note save state", () => {
-  it("shows Saving… while the save runs, then Saved, and clears on the next edit", async () => {
+  it("shows Saving… while the save runs, then Saved beside the collapsed note", async () => {
     let finish: (v: Saved) => void = () => {};
     saveAuditNote.mockImplementationOnce(() => new Promise<Saved>((r) => (finish = r)));
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
@@ -245,8 +245,7 @@ describe("note save state", () => {
     await waitFor(() => expect(status().textContent).toBe("Saving…"));
     finish({ ok: true, data: {} as Finding });
     await waitFor(() => expect(status().textContent).toBe("Saved"));
-    fireEvent.change(box, { target: { value: "xy" } });
-    expect(status().textContent).toBe("");
+    expect(screen.getByRole("button", { name: "Edit note" })).toBeTruthy();
   });
 
   it("clears Saved after 2 s", async () => {
@@ -380,7 +379,7 @@ describe("period and status words", () => {
     );
     const chips = [...document.querySelectorAll(".au-chip")];
     expect(chips.map((c) => c.textContent)).toEqual(["Open", "Applied", "Failed", "Stale"]);
-    for (const c of chips) expect(c.querySelector("svg, .au-dot")).toBeTruthy();
+    for (const c of chips) expect(c.querySelector("svg")).toBeTruthy();
   });
 
   it("shows the note-save error with an icon", async () => {
@@ -434,9 +433,43 @@ describe("collapsed note", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
-  it("shows the check id as visible text next to its label", () => {
+  it("keeps the check id out of sight but in the title and as screen-reader text", () => {
     render(<AuditRun audit={audit([finding({ check: "weird_text" })])} />);
-    expect(screen.getByText("weird_text", { selector: "code" })).toBeTruthy();
+    const label = screen.getByText("Odd text");
+    expect(label.getAttribute("title")).toBe("weird_text");
+    expect(label.querySelector(".sr-only")?.textContent).toBe(" (weird_text)");
+    expect(document.querySelector("code")).toBeNull();
+  });
+
+  it("keeps Saved visible beside the preview after a non-empty save collapses the note", async () => {
+    render(<AuditRun audit={audit([finding({ id: 4 })])} />);
+    const box = openNote();
+    fireEvent.change(box, { target: { value: "Þórður" } });
+    await act(async () => void fireEvent.blur(box));
+    expect(screen.queryByLabelText("Note")).toBeNull();
+    const row = document.querySelector(".au-preview-row") as HTMLElement;
+    expect(row.querySelector(".au-preview")?.textContent).toBe("Þórður");
+    expect(row.querySelector(".au-save")?.textContent).toBe("Saved");
+  });
+
+  it("stays open with the error when the save fails (no collapse)", async () => {
+    saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "nope" }));
+    render(<AuditRun audit={audit([finding({ id: 4 })])} />);
+    const box = openNote();
+    fireEvent.change(box, { target: { value: "x" } });
+    await act(async () => void fireEvent.blur(box));
+    expect(screen.getByLabelText("Note")).toBeTruthy();
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+});
+
+describe("step sentences with and without a time", () => {
+  const at = (h: number, m: number) => new Date(2026, 10, 2, h, m).toISOString();
+  it("drops the block id when the range is known, keeps it otherwise", () => {
+    const fp = [{ block_id: 7, started_at: at(8, 57), ended_at: at(9, 22), jira_issue: null }];
+    const step: Step = { kind: "describe", block: { ref: "id", id: 7 }, description: "x" };
+    expect(describeStep(step, [], fp)).toBe("Describe 08:57–09:22 as “x”");
+    expect(describeStep({ ...step, block: { ref: "id", id: 8 } }, [], fp)).toBe("Describe block 8 as “x”");
   });
 });
 
@@ -455,5 +488,21 @@ describe("list period kind", () => {
     expect(screen.getByText("Daily audit")).toBeTruthy();
     expect(screen.getByText("Weekly audit")).toBeTruthy();
     expect(screen.getByText("Billing period audit")).toBeTruthy();
+  });
+});
+
+describe("list row dates", () => {
+  it("shows the period and the created date so equal counts differ", () => {
+    const base = { findings: 2, open: 2, noted: 0, period: { kind: "week" as const, start: "2026-11-02", end: "2026-11-08" } };
+    render(
+      <AuditList
+        audits={[
+          { ...base, id: 1, created_at: new Date(2026, 10, 9, 8, 5).toISOString() },
+          { ...base, id: 2, created_at: new Date(2026, 10, 16, 17, 30).toISOString() },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Created Mon 9 Nov 08:05")).toBeTruthy();
+    expect(screen.getByText("Created Mon 16 Nov 17:30")).toBeTruthy();
   });
 });

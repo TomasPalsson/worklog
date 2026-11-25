@@ -1,12 +1,20 @@
 import Link from "next/link";
 import type { AuditListItem } from "@/lib/audit_contract";
 import { DayIcon, FlagIcon, LoggedIcon, NextIcon } from "./icons";
+import { formatClock } from "@/lib/format";
 import { shortDay } from "./Unbilled";
 
 export const findingsLabel = (n: number) => `${n} finding${n === 1 ? "" : "s"}`;
 
 export const periodLabel = (a: Pick<AuditListItem, "period">) =>
   a.period.start === a.period.end ? shortDay(a.period.start) : `${shortDay(a.period.start)} – ${shortDay(a.period.end)}`;
+
+function createdLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n, i) => String(n).padStart(i ? 2 : 4, "0")).join("-");
+  return `Created ${shortDay(day)} ${formatClock(iso)}`;
+}
 
 const KIND_LABELS: Record<AuditListItem["period"]["kind"], string> = {
   day: "Daily audit",
@@ -46,6 +54,7 @@ export function AuditList({ audits }: { audits: AuditListItem[] | null }) {
             <LoggedIcon size={18} />
             <strong>{periodLabel(a)}</strong>
             <span>{kindLabel(a)}</span>
+            <span className="au-created">{createdLabel(a.created_at)}</span>
             <span className="au-list-counts">
               {findingsLabel(a.findings)} · {a.open} open · {a.noted} noted
             </span>

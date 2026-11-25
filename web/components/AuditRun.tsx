@@ -14,7 +14,7 @@ import {
 } from "@/lib/audit_contract";
 import { formatRange } from "@/lib/format";
 import { findingsLabel } from "./AuditList";
-import { DayIcon, FlagIcon, LoggedIcon, RefreshIcon } from "./icons";
+import { DayIcon, FlagIcon, LoggedIcon, RefreshIcon, TasksIcon } from "./icons";
 import { shortDay } from "./Unbilled";
 
 const hours = (s: number) => `${Number((s / 3600).toFixed(2))}`;
@@ -37,7 +37,7 @@ function block(b: BlockRef, { steps, expect }: Ctx): string {
 
 function withTime(label: string, id: number, expect: BlockFingerprint[]): string {
   const fp = expect.find((e) => e.block_id === id);
-  return fp ? `${formatRange(fp.started_at, fp.ended_at)} (${label})` : label;
+  return fp ? formatRange(fp.started_at, fp.ended_at) : label;
 }
 
 function ticket(t: TicketRef): string {
@@ -70,7 +70,7 @@ const CHECK_LABELS: Record<CheckId, string> = {
   personal_misclassified: "Personal misclassified",
 };
 
-const STATUS_ICON = { applied: LoggedIcon, failed: FlagIcon, stale: RefreshIcon, open: null } as const;
+const STATUS_ICON = { applied: LoggedIcon, failed: FlagIcon, stale: RefreshIcon, open: TasksIcon } as const;
 
 export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerprint[] = []): string {
   const c = { steps, expect };
@@ -100,10 +100,23 @@ export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerpri
 
 const SAVED_MS = 2000;
 
-function NoteCollapsed({ saved, onOpen }: { saved: string; onOpen: () => void }) {
+type SaveState = "idle" | "saving" | "saved";
+
+function SaveStatus({ state }: { state: SaveState }) {
   return (
-    <div className="au-note">
-      {saved && <p className="au-preview">{saved}</p>}
+    <span className={`au-save${state === "saved" ? " au-save--saved" : ""}`} aria-live="polite">
+      {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}
+    </span>
+  );
+}
+
+function NoteCollapsed({ saved, state, onOpen }: { saved: string; state: SaveState; onOpen: () => void }) {
+  return (
+    <div className="au-note au-note--in">
+      <div className="au-preview-row">
+        {saved && <p className="au-preview">{saved}</p>}
+        <SaveStatus state={state} />
+      </div>
       <button type="button" className="au-note-btn" onClick={onOpen}>
         {saved ? "Edit note" : "Add note"}
       </button>
@@ -127,7 +140,7 @@ function NoteBox({ finding }: { finding: Finding }) {
   const [value, setValue] = useState(finding.note ?? "");
   const [saved, setSaved] = useState(finding.note ?? "");
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -136,34 +149,32 @@ function NoteBox({ finding }: { finding: Finding }) {
     return () => clearTimeout(t);
   }, [state]);
 
-  async function save() {
-    if (value === saved) return;
+  async function save(): Promise<boolean> {
+    if (value === saved) return true;
     setState("saving");
     const r = await saveAuditNote(finding.id, value);
     if (r.ok) {
       setSaved(value);
       setError(null);
       setState("saved");
-    } else {
-      setError(r.error);
-      setState("idle");
+      return true;
     }
+    setError(r.error);
+    setState("idle");
+    return false;
   }
 
   async function blur() {
-    await save();
-    if (value === "" && saved === "") setOpen(false);
+    if (await save()) setOpen(false);
   }
 
-  if (!open) return <NoteCollapsed saved={saved} onOpen={() => setOpen(true)} />;
+  if (!open) return <NoteCollapsed saved={saved} state={state} onOpen={() => setOpen(true)} />;
 
   return (
-    <div className="au-note">
+    <div className="au-note au-note--in">
       <div className="au-note-head">
         <label htmlFor={`au-note-${finding.id}`}>Note</label>
-        <span className={`au-save${state === "saved" ? " au-save--saved" : ""}`} aria-live="polite">
-          {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}
-        </span>
+        <SaveStatus state={state} />
       </div>
       <textarea
         id={`au-note-${finding.id}`}
@@ -190,10 +201,10 @@ function FindingCard({ f }: { f: Finding }) {
         <h3>{f.title}</h3>
         <span className="au-check" title={f.check}>
           {label}
-          {label !== f.check && <code className="au-check-id">{f.check}</code>}
+          {label !== f.check && <span className="sr-only"> ({f.check})</span>}
         </span>
         <span className={`au-chip au-chip--${f.status}`}>
-          {Icon ? <Icon size={14} /> : <span className="au-dot" aria-hidden="true" />}
+          <Icon size={14} />
           {f.status[0].toUpperCase() + f.status.slice(1)}
         </span>
       </div>
