@@ -23,7 +23,7 @@
 .au-day-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border-strong); }
 .au-day h2 { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
 .au-day-head span, .au-counts { font-size: 13px; color: var(--fg-muted); margin: 0; }
-.au-label { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
+.au-label { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
 .au-findings { display: flex; flex-direction: column; gap: 12px; }
 .au-finding {
   display: flex;
@@ -41,7 +41,7 @@
 .au-chip--failed { background: var(--terracotta-bg); color: var(--terracotta-ink); border-color: var(--terracotta); }
 .au-chip--stale { background: var(--amber-bg); color: var(--amber-ink); border-color: var(--amber); }
 .au-evidence { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-.au-steps { list-style: decimal inside; font-size: 13px; }
+.au-steps { list-style: decimal outside; padding-left: 20px; font-size: 13px; }
 .au-note { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .au-note-head { display: flex; justify-content: space-between; align-items: baseline; }
 .au-save { font-size: 12px; color: var(--fg-muted); }
@@ -72,4 +72,24 @@
   .au-note textarea:hover { border-color: var(--fg); background: var(--bg-hover, rgba(127, 127, 127, 0.08)); }
   .au-list a:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); }
 }
-.au-back:active, .au-list a:active, .au-note textarea:active { transform: translateY(1px); }
+.au-back:active, .au-list a:active { transform: translateY(1px); }
+
+.au-check-id { margin-left: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-subtle); }
+.au-list a > .au-list-counts { margin-left: auto; color: var(--fg-muted); font-size: 13px; }
+.au-list a svg { flex: none; align-self: center; }
+.au-preview { margin: 0; font-size: 13px; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.au-note-btn {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out;
+}
+.au-note-btn:active { transform: translateY(1px); }
+@media (hover: hover) { .au-note-btn:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); } }

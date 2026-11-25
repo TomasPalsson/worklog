@@ -1,12 +1,20 @@
 import Link from "next/link";
 import type { AuditListItem } from "@/lib/audit_contract";
-import { DayIcon, FlagIcon } from "./icons";
+import { DayIcon, FlagIcon, LoggedIcon, NextIcon } from "./icons";
 import { shortDay } from "./Unbilled";
 
 export const findingsLabel = (n: number) => `${n} finding${n === 1 ? "" : "s"}`;
 
 export const periodLabel = (a: Pick<AuditListItem, "period">) =>
   a.period.start === a.period.end ? shortDay(a.period.start) : `${shortDay(a.period.start)} – ${shortDay(a.period.end)}`;
+
+const KIND_LABELS: Record<AuditListItem["period"]["kind"], string> = {
+  day: "Daily audit",
+  week: "Weekly audit",
+  billing_period: "Billing period audit",
+};
+
+export const kindLabel = (a: Pick<AuditListItem, "period">) => KIND_LABELS[a.period.kind] ?? a.period.kind;
 
 export function AuditList({ audits }: { audits: AuditListItem[] | null }) {
   if (!audits) {
@@ -35,11 +43,13 @@ export function AuditList({ audits }: { audits: AuditListItem[] | null }) {
       {audits.map((a) => (
         <li key={a.id}>
           <Link href={`/audit/${a.id}`} prefetch={false}>
+            <LoggedIcon size={18} />
             <strong>{periodLabel(a)}</strong>
-            <span>{a.period.kind.replace("_", " ")}</span>
-            <span>
+            <span>{kindLabel(a)}</span>
+            <span className="au-list-counts">
               {findingsLabel(a.findings)} · {a.open} open · {a.noted} noted
             </span>
+            <NextIcon size={16} />
           </Link>
         </li>
       ))}

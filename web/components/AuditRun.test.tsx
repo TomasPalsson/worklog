@@ -48,6 +48,12 @@ const audit = (findings: Finding[]): Audit => ({
 });
 
 beforeEach(() => saveAuditNote.mockClear());
+
+/** Opens the collapsed note (button name differs by whether a note exists) and returns the box. */
+function openNote(name: "Add note" | "Edit note" = "Add note") {
+  fireEvent.click(screen.getByRole("button", { name }));
+  return screen.getByLabelText("Note") as HTMLTextAreaElement;
+}
 afterEach(cleanup);
 
 describe("describeStep", () => {
@@ -81,7 +87,7 @@ describe("describeStep", () => {
 
   it("names the block time from expect, in local HH:MM–HH:MM", () => {
     expect(describeStep({ kind: "assign", block: { ref: "id", id: 42183 }, ticket: { ref: "key", key: "GENAI-2205" } }, [], fp)).toBe(
-      "Move block 42183 (08:57–09:22) to GENAI-2205",
+      "Move 08:57–09:22 (block 42183) to GENAI-2205",
     );
   });
 
@@ -98,8 +104,8 @@ describe("describeStep", () => {
       { kind: "duration", block: { ref: "split_head", step: 0 }, minutes: 30 },
       { kind: "assign", block: { ref: "split_tail", step: 0 }, ticket: { ref: "created", step: 1 } },
     ];
-    expect(describeStep(steps[2], steps, f4)).toBe("Move the second part of block 4 (09:00–09:30) to the ticket from step 2");
-    expect(describeStep(steps[1], steps, f4)).toBe("Make the first part of block 4 (09:00–09:30) 30 min long");
+    expect(describeStep(steps[2], steps, f4)).toBe("Move the second part of 09:00–09:30 (block 4) to the ticket from step 2");
+    expect(describeStep(steps[1], steps, f4)).toBe("Make the first part of 09:00–09:30 (block 4) 30 min long");
   });
 });
 
@@ -150,14 +156,14 @@ describe("AuditRun", () => {
     expect(screen.getByText("Nothing to flag in this period.")).toBeTruthy();
   });
 
-  it("preloads the stored note", () => {
+  it("preloads the stored note behind an Edit button", () => {
     render(<AuditRun audit={audit([finding({ note: "Spurðu Jón" })])} />);
-    expect((screen.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("Spurðu Jón");
+    expect(openNote("Edit note").value).toBe("Spurðu Jón");
   });
 
   it("saves the typed note on blur, Icelandic untouched", async () => {
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
-    const box = screen.getByLabelText("Note");
+    const box = openNote();
     fireEvent.change(box, { target: { value: "Þetta er rétt, ég gerði æfingu í ðag" } });
     fireEvent.blur(box);
     await waitFor(() => expect(saveAuditNote).toHaveBeenCalledTimes(1));
@@ -166,13 +172,13 @@ describe("AuditRun", () => {
 
   it("does not save when the note is unchanged (catches save-on-every-blur)", () => {
     render(<AuditRun audit={audit([finding({ note: "same" })])} />);
-    fireEvent.blur(screen.getByLabelText("Note"));
+    fireEvent.blur(openNote("Edit note"));
     expect(saveAuditNote).not.toHaveBeenCalled();
   });
 
   it("saves an emptied box so the note can be cleared", async () => {
     render(<AuditRun audit={audit([finding({ id: 9, note: "old" })])} />);
-    const box = screen.getByLabelText("Note");
+    const box = openNote("Edit note");
     fireEvent.change(box, { target: { value: "" } });
     fireEvent.blur(box);
     await waitFor(() => expect(saveAuditNote).toHaveBeenCalledWith(9, ""));
@@ -181,7 +187,7 @@ describe("AuditRun", () => {
   it("shows the error when saving fails (catches swallowed error)", async () => {
     saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "daemon down" }));
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
-    const box = screen.getByLabelText("Note");
+    const box = openNote();
     fireEvent.change(box, { target: { value: "x" } });
     fireEvent.blur(box);
     expect((await screen.findByRole("alert")).textContent).toContain("daemon down");
@@ -231,7 +237,7 @@ describe("note save state", () => {
     let finish: (v: Saved) => void = () => {};
     saveAuditNote.mockImplementationOnce(() => new Promise<Saved>((r) => (finish = r)));
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
-    const box = screen.getByLabelText("Note");
+    const box = openNote();
     const status = () => document.querySelector(".au-save") as HTMLElement;
     expect(status().getAttribute("aria-live")).toBe("polite");
     fireEvent.change(box, { target: { value: "x" } });
@@ -252,7 +258,7 @@ describe("note save state", () => {
     }) as never;
     try {
       render(<AuditRun audit={audit([finding({ id: 9 })])} />);
-      const box = screen.getByLabelText("Note");
+      const box = openNote();
       fireEvent.change(box, { target: { value: "x" } });
       await act(async () => void fireEvent.blur(box));
       const status = () => document.querySelector(".au-save") as HTMLElement;
@@ -268,14 +274,14 @@ describe("note save state", () => {
 
   it("shows nothing on a blur with unchanged text", () => {
     render(<AuditRun audit={audit([finding({ id: 9, note: "same" })])} />);
-    fireEvent.blur(screen.getByLabelText("Note"));
+    fireEvent.blur(openNote("Edit note"));
     expect((document.querySelector(".au-save") as HTMLElement).textContent).toBe("");
   });
 
   it("does not claim Saved when the save failed", async () => {
     saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "nope" }));
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
-    const box = screen.getByLabelText("Note");
+    const box = openNote();
     fireEvent.change(box, { target: { value: "x" } });
     fireEvent.blur(box);
     await screen.findByRole("alert");
@@ -345,13 +351,13 @@ describe("audit run page header", () => {
       ]),
       period: { kind: "day", start: "2026-11-03", end: "2026-11-03" },
     });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tue 3 Nov");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Daily audit: Tue 3 Nov");
     expect(document.querySelector(".au-counts")?.textContent).toBe("3 findings · 2 open · 1 noted");
   });
 
   it("shows the range for a week and the singular count", async () => {
     await page(audit([finding({ status: "open" })]));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Mon 2 Nov – Sun 8 Nov");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Weekly audit: Mon 2 Nov – Sun 8 Nov");
     expect(document.querySelector(".au-counts")?.textContent).toBe("1 finding · 1 open · 0 noted");
   });
 });
@@ -380,9 +386,74 @@ describe("period and status words", () => {
   it("shows the note-save error with an icon", async () => {
     saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "nope" }));
     render(<AuditRun audit={audit([finding({ id: 9 })])} />);
-    const box = screen.getByLabelText("Note");
+    const box = openNote();
     fireEvent.change(box, { target: { value: "x" } });
     fireEvent.blur(box);
     expect((await screen.findByRole("alert")).querySelector("svg")).toBeTruthy();
+  });
+});
+
+describe("collapsed note", () => {
+  it("is collapsed by default: no textarea, an Add note button", () => {
+    render(<AuditRun audit={audit([finding({})])} />);
+    expect(screen.queryByLabelText("Note")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add note" })).toBeTruthy();
+  });
+
+  it("opens on click, keeps the label pairing and saves on blur", async () => {
+    render(<AuditRun audit={audit([finding({ id: 4 })])} />);
+    const box = openNote();
+    expect(box.id).toBe("au-note-4");
+    fireEvent.change(box, { target: { value: "Þórður" } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(saveAuditNote).toHaveBeenCalledWith(4, "Þórður"));
+  });
+
+  it("shows an existing note as a one-line preview with Edit note", () => {
+    render(<AuditRun audit={audit([finding({ note: "Spurðu Jón" })])} />);
+    expect(screen.getByText("Spurðu Jón").className).toContain("au-preview");
+    expect(screen.getByRole("button", { name: "Edit note" })).toBeTruthy();
+  });
+
+  it("collapses again when blurred empty with nothing saved", () => {
+    render(<AuditRun audit={audit([finding({})])} />);
+    fireEvent.blur(openNote());
+    return waitFor(() => expect(screen.queryByLabelText("Note")).toBeNull());
+  });
+
+  it("Retry re-sends the typed text after a failed save", async () => {
+    saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "daemon down" }));
+    render(<AuditRun audit={audit([finding({ id: 4 })])} />);
+    const box = openNote();
+    fireEvent.change(box, { target: { value: "Ég reyni aftur" } });
+    fireEvent.blur(box);
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(saveAuditNote).toHaveBeenCalledTimes(2));
+    expect(saveAuditNote.mock.calls[1]).toEqual([4, "Ég reyni aftur"]);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("shows the check id as visible text next to its label", () => {
+    render(<AuditRun audit={audit([finding({ check: "weird_text" })])} />);
+    expect(screen.getByText("weird_text", { selector: "code" })).toBeTruthy();
+  });
+});
+
+describe("list period kind", () => {
+  it("writes the kind as words, not the raw id", () => {
+    const base = { created_at: "x", findings: 0, open: 0, noted: 0 };
+    render(
+      <AuditList
+        audits={[
+          { ...base, id: 1, period: { kind: "day", start: "2026-11-03", end: "2026-11-03" } },
+          { ...base, id: 2, period: { kind: "week", start: "2026-11-02", end: "2026-11-08" } },
+          { ...base, id: 3, period: { kind: "billing_period", start: "2026-10-20", end: "2026-11-19" } },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Daily audit")).toBeTruthy();
+    expect(screen.getByText("Weekly audit")).toBeTruthy();
+    expect(screen.getByText("Billing period audit")).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findingsLabel, periodLabel } from "@/components/AuditList";
+import { findingsLabel, kindLabel, periodLabel } from "@/components/AuditList";
 import { AuditRun } from "@/components/AuditRun";
 import { DaemonError } from "@/lib/daemon";
 import { fetchAudit } from "@/lib/daemonAudit";
@@ -39,7 +39,9 @@ export default async function AuditRunPage({ params }: { params: Promise<{ id: s
       <Link className="au-back" href="/audit" prefetch={false}>
         ← All audits
       </Link>
-      <h1>{periodLabel(audit)}</h1>
+      <h1>
+        {kindLabel(audit)}: {periodLabel(audit)}
+      </h1>
       <p className="au-counts">
         {findingsLabel(audit.findings.length)} · {audit.findings.filter((f) => f.status === "open").length} open ·{" "}
         {audit.findings.filter((f) => f.note).length} noted

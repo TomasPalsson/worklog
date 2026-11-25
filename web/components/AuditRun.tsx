@@ -37,7 +37,7 @@ function block(b: BlockRef, { steps, expect }: Ctx): string {
 
 function withTime(label: string, id: number, expect: BlockFingerprint[]): string {
   const fp = expect.find((e) => e.block_id === id);
-  return fp ? `${label} (${formatRange(fp.started_at, fp.ended_at)})` : label;
+  return fp ? `${formatRange(fp.started_at, fp.ended_at)} (${label})` : label;
 }
 
 function ticket(t: TicketRef): string {
@@ -100,9 +100,33 @@ export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerpri
 
 const SAVED_MS = 2000;
 
+function NoteCollapsed({ saved, onOpen }: { saved: string; onOpen: () => void }) {
+  return (
+    <div className="au-note">
+      {saved && <p className="au-preview">{saved}</p>}
+      <button type="button" className="au-note-btn" onClick={onOpen}>
+        {saved ? "Edit note" : "Add note"}
+      </button>
+    </div>
+  );
+}
+
+function NoteError({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <p className="au-error" role="alert">
+      <FlagIcon size={14} />
+      Couldn’t save the note: {error}
+      <button type="button" className="au-note-btn" onClick={onRetry}>
+        Retry
+      </button>
+    </p>
+  );
+}
+
 function NoteBox({ finding }: { finding: Finding }) {
   const [value, setValue] = useState(finding.note ?? "");
   const [saved, setSaved] = useState(finding.note ?? "");
+  const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -126,6 +150,13 @@ function NoteBox({ finding }: { finding: Finding }) {
     }
   }
 
+  async function blur() {
+    await save();
+    if (value === "" && saved === "") setOpen(false);
+  }
+
+  if (!open) return <NoteCollapsed saved={saved} onOpen={() => setOpen(true)} />;
+
   return (
     <div className="au-note">
       <div className="au-note-head">
@@ -138,18 +169,14 @@ function NoteBox({ finding }: { finding: Finding }) {
         id={`au-note-${finding.id}`}
         value={value}
         rows={2}
+        autoFocus
         onChange={(e) => {
           setValue(e.target.value);
           setState("idle");
         }}
-        onBlur={save}
+        onBlur={blur}
       />
-      {error && (
-        <p className="au-error" role="alert">
-          <FlagIcon size={14} />
-          Couldn’t save the note: {error}
-        </p>
-      )}
+      {error && <NoteError error={error} onRetry={save} />}
     </div>
   );
 }
@@ -163,6 +190,7 @@ function FindingCard({ f }: { f: Finding }) {
         <h3>{f.title}</h3>
         <span className="au-check" title={f.check}>
           {label}
+          {label !== f.check && <code className="au-check-id">{f.check}</code>}
         </span>
         <span className={`au-chip au-chip--${f.status}`}>
           {Icon ? <Icon size={14} /> : <span className="au-dot" aria-hidden="true" />}
