@@ -207,6 +207,7 @@ function Result({ f }: { f: Finding }) {
   if (keys.length === 0 && ids.length === 0) return null;
   return (
     <p className="au-result">
+      <LoggedIcon size={14} />
       {keys.length > 0 && `Created ${keys.join(", ")}`}
       {keys.length > 0 && ids.length > 0 && " · "}
       {ids.length > 0 && `New block${ids.length === 1 ? "" : "s"} ${ids.join(", ")}`}
@@ -216,7 +217,10 @@ function Result({ f }: { f: Finding }) {
 
 function ApproveRow({ f, noted, a }: { f: Finding; noted: boolean; a: Approval }) {
   if (f.status !== "open" || f.steps.length === 0) return null;
-  if (noted) return <p className="au-handled">has note — handled in chat</p>;
+  if (noted) return <p className="au-handled">
+      <TasksIcon size={14} />
+      Has a note — handled in chat
+    </p>;
   return (
     <div className="au-approve">
       <label>
@@ -354,19 +358,9 @@ export function AuditRun({ audit: initial }: { audit: Audit }) {
   }
   const forDay = (day: string) => audit.findings.filter((f) => f.day === day);
   const days = [...new Set(audit.findings.map((f) => f.day))].sort();
+  const reason = approved.length === 0 ? "Tick at least one finding" : null;
   return (
     <>
-      <div className="au-apply">
-        <button type="button" onClick={apply} disabled={applying || approved.length === 0}>
-          {applying ? "Applying…" : "Apply approved"}
-        </button>
-        {error && (
-          <p className="au-error" role="alert">
-            <FlagIcon size={14} />
-            Couldn’t apply: {error}
-          </p>
-        )}
-      </div>
       {days.map((day) => (
         <section key={day} className="au-day">
           <div className="au-day-head">
@@ -391,6 +385,24 @@ export function AuditRun({ audit: initial }: { audit: Audit }) {
           </ul>
         </section>
       ))}
+      <div className="au-apply" aria-live="polite">
+        <button
+          type="button"
+          className="action-btn primary au-apply-btn"
+          onClick={apply}
+          disabled={applying || approved.length === 0}
+          title={reason ?? undefined}
+        >
+          {applying ? "Applying…" : `Apply ${approved.length} approved`}
+        </button>
+        {reason && !applying && <span className="au-apply-reason">{reason}</span>}
+        {error && (
+          <p className="au-error" role="alert">
+            <FlagIcon size={14} />
+            Couldn’t apply: {error}
+          </p>
+        )}
+      </div>
     </>
   );
 }

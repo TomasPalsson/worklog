@@ -536,7 +536,7 @@ describe("approve and apply", () => {
   it("shows noted findings as handled in chat with no box; an empty note is not a note (FR-07)", () => {
     render(<AuditRun audit={audit([withSteps(1, { note: "Spurðu Jón" }), withSteps(2, { note: "" })])} />);
     expect(box(1)).toBeNull();
-    expect(screen.getAllByText("has note — handled in chat")).toHaveLength(1); // catches "" counted as noted
+    expect(screen.getAllByText("Has a note — handled in chat")).toHaveLength(1); // catches "" counted as noted
     expect(box(2)).not.toBeNull();
   });
 
@@ -659,5 +659,44 @@ describe("approve and apply", () => {
     expect(screen.getByText("Open")).toBeTruthy();
     expect(box(1)?.checked).toBe(true);
     expect(applyBtn().disabled).toBe(false); // can retry
+  });
+
+  it("counts the approved findings live in the button label", () => {
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3, { note: "x" })])} />);
+    expect(applyBtn().textContent).toBe("Apply 2 approved"); // catches counting noted or all findings
+    fireEvent.click(box(1) as HTMLInputElement);
+    expect(applyBtn().textContent).toBe("Apply 1 approved");
+  });
+
+  it("says why Apply is disabled when nothing is ticked, and drops the reason when something is", () => {
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    expect(document.querySelector(".au-apply-reason")).toBeNull();
+    fireEvent.click(box(1) as HTMLInputElement);
+    expect(document.querySelector(".au-apply-reason")?.textContent).toBe("Tick at least one finding");
+    expect(applyBtn().getAttribute("title")).toBe("Tick at least one finding");
+    expect(applyBtn().textContent).toBe("Apply 0 approved");
+  });
+
+  it("shows Applying… while the request runs, with no ticking reason", async () => {
+    let finish: (v: Applied) => void = () => {};
+    applyAudit.mockImplementation(() => new Promise<Applied>((r) => (finish = r)));
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    expect(applyBtn().textContent).toBe("Applying…");
+    expect(document.querySelector(".au-apply-reason")).toBeNull();
+    expect(document.querySelector(".au-apply")?.getAttribute("aria-live")).toBe("polite");
+    await act(async () => finish({ ok: true, data: audit([withSteps(1, { status: "applied" })]) }));
+  });
+
+  it("puts an icon on the handled line and on the applied result", async () => {
+    render(<AuditRun audit={audit([withSteps(1, { note: "x" })])} />);
+    expect(document.querySelector(".au-handled svg")).toBeTruthy();
+    cleanup();
+    render(
+      <AuditRun
+        audit={audit([withSteps(1, { status: "applied", result: { done: [], created_keys: ["A-9"], new_block_ids: [] } })])}
+      />,
+    );
+    expect(document.querySelector(".au-result svg")).toBeTruthy();
   });
 });

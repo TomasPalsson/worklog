@@ -102,3 +102,41 @@
 @media (max-width: 480px) {
   .au-finding-head h3 { flex: 1 1 100%; }
 }
+
+.au-apply {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border-strong);
+}
+.au-apply-btn { min-height: 36px; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: filter 140ms ease-out, transform 120ms ease-out, opacity 140ms ease-out; }
+.au-apply-btn:active:not(:disabled) { transform: scale(0.97); }
+.au-apply-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.au-apply-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.au-apply-reason { font-size: 13px; color: var(--fg-muted); }
+.au-approve { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.au-approve label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.au-approve label:has(input:checked) { background: var(--sage-bg); border-color: var(--sage); color: var(--sage-ink); font-weight: 600; }
+.au-approve label:has(input:focus-visible) { box-shadow: var(--ring); }
+.au-approve input { accent-color: var(--sage); width: 16px; height: 16px; margin: 0; cursor: pointer; }
+@media (hover: hover) { .au-approve label:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); } }
+.au-handled { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--fg-muted); }
+.au-result { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; font-size: 13px; color: var(--sage-ink); background: var(--sage-bg); border: 1px solid var(--sage); border-radius: var(--radius-sm); }
