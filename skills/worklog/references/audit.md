@@ -14,22 +14,31 @@ The Owner says "check last week", "check November", "check yesterday". You find 
 
 ## Procedure
 
-1. Read every day of the period: `worklog --json day <YYYY-MM-DD>` (blocks, ticket, text, Tempo lines).
+An audit never runs collect, infer, estimate or sync, and never uses `worklog day` (it re-runs infer and can reset dirty edits). Reading is read-only.
+
+1. Read each day of the period: `worklog --json block list --day <D>` or `curl -s http://127.0.0.1:9323/days/<D>` (blocks, tickets, text, Tempo lines and pins), and `worklog --json summary --day <D>`.
 2. Dig the sources below for each day, run the 21 checks, and write one finding per problem per day.
 3. Write the audit JSON to a temp file and store it: `worklog audit create --file <path>` (prints the audit id). A bad check id or a step pointing at a later or wrong-kind step refuses the whole audit with the reason; fix and retry.
 4. Tell the Owner the id and to open the Audit page. Do not apply.
-5. To rework or when asked "what did I note": `worklog audit show --notes` (only findings with a note; add the id for an older audit). A noted finding stays open and is never applied; act on the note by storing a new audit, not by editing the old one.
+5. On "look at the notes": run `worklog audit show --notes` (add the id for an older audit). A noted finding stays open and is never applied by the page. Redo each noted fix in chat like a normal edit (`worklog block assign/split/duration/describe/personal`, `worklog ticket hours`, `worklog ticket create`), showing old -> new and asking before each write. Store a new audit only if the Owner asks.
 
 ## Sources
 
-- worklog: blocks, text, events, Tempo lines (`worklog block list`, `worklog --json day`)
-- transcripts: Claude Code session transcripts of the day (what was really worked on)
-- git: commits and branches of the block's folder
-- Jira: ticket summary, status, estimate, logged time, closed date, account (`worklog ticket ...`)
-- calendar: Google Calendar events, absences
-- Slack: read-only, for what the Owner was working on
+- worklog events: the SQLite DB (`worklog db path`), table `events` (source, project_path, session_id, started_at). Read with `sqlite3 -readonly`.
+- Claude Code transcripts: `~/.claude/projects/*/<session_id>.jsonl`. User prompts are lines with `type` "user" and string content; join on the events' `session_id`.
+- OpenCode: `~/.local/share/opencode/opencode.db`, tables `session_v2` and `session_message`; `time_created` is epoch milliseconds.
+- git: `git log` and reflog in `~/Work/<repo>`; GitHub PRs with `gh pr list` / `gh pr view`.
+- Jira: `worklog --json ticket get KEY`, `worklog ticket find "<text>"` (summary, status, estimate, closed date, account).
+- calendar: Google Calendar events and absences in the day's events.
+- Slack: via the Slack MCP server, read-only.
+- Ignored folders: `worklog tag list` (e.g. `~/Work/vitinn-ui/**`). Events from before an ignore rule still sit in old blocks: flag them as `ignored_folder_leak` and propose personal + split.
 
-Billable is judged by the ticket's Tempo account name. Mirres is not reachable. Customer text is Icelandic and shown as typed.
+## Hours rules
+
+- Hours are half-hour units, minimum 0,5h.
+- A workday under 8h gets a `scale_day` finding (the Owner ticks the tickets).
+- Billable target is 70%, judged by the ticket's Tempo account: customer accounts and "Útseld vinna" are billable; `APRO-*` and [O]/[S]/[P]/[T] are not. Mirres is not reachable. Put the per-day numbers in `summary`.
+- Customer text is Icelandic and shown as typed.
 
 ## The 21 checks
 

@@ -317,12 +317,21 @@ mod tests {
             assert!(skill.contains(phrase), "SKILL.md missing {phrase:?}");
         }
         let audit = bundled("references/audit.md");
+        assert!(
+            !audit.contains("--json day"),
+            "audit must not read via infer"
+        );
         for phrase in [
             "20th",
             "19th",
             "named after the month it ends in",
             "worklog audit create --file",
             "worklog audit show --notes",
+            "never runs collect, infer",
+            "look at the notes",
+            "opencode.db",
+            ".claude/projects",
+            "block list --day",
         ] {
             assert!(audit.contains(phrase), "audit.md missing {phrase:?}");
         }
@@ -350,6 +359,8 @@ mod tests {
             "Slack",
             "calendar",
             "git",
+            "Útseld vinna",
+            "0,5h",
         ] {
             assert!(audit.contains(rule), "audit.md missing {rule:?}");
         }
