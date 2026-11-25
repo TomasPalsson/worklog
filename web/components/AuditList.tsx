@@ -1,19 +1,33 @@
 import Link from "next/link";
 import type { AuditListItem } from "@/lib/audit_contract";
+import { DayIcon, FlagIcon } from "./icons";
 
-const periodLabel = (a: AuditListItem) =>
+export const findingsLabel = (n: number) => `${n} finding${n === 1 ? "" : "s"}`;
+
+export const periodLabel = (a: Pick<AuditListItem, "period">) =>
   a.period.start === a.period.end ? a.period.start : `${a.period.start} – ${a.period.end}`;
 
 export function AuditList({ audits }: { audits: AuditListItem[] | null }) {
   if (!audits) {
     return (
-      <p className="au-empty" role="alert">
-        Couldn’t reach the worklog daemon. Start it with <code>worklog daemon install</code>, then reload.
-      </p>
+      <div className="au-empty" role="alert">
+        <FlagIcon size={20} />
+        <p>
+          Couldn’t reach the worklog daemon. Start it with <code>worklog daemon install</code>, then retry.
+        </p>
+        <Link className="au-back" href="/audit" prefetch={false}>
+          Retry
+        </Link>
+      </div>
     );
   }
   if (audits.length === 0) {
-    return <p className="au-empty">No audits yet. Ask the assistant to check last week.</p>;
+    return (
+      <p className="au-empty">
+        <DayIcon size={20} />
+        No audits yet. Ask the assistant to check last week.
+      </p>
+    );
   }
   return (
     <ul className="au-list">
@@ -23,7 +37,7 @@ export function AuditList({ audits }: { audits: AuditListItem[] | null }) {
             <strong>{periodLabel(a)}</strong>
             <span>{a.period.kind.replace("_", " ")}</span>
             <span>
-              {a.findings} findings · {a.open} open · {a.noted} noted
+              {findingsLabel(a.findings)} · {a.open} open · {a.noted} noted
             </span>
           </Link>
         </li>

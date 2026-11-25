@@ -19,6 +19,7 @@ const notFound = mock(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
 mock.module("next/navigation", () => ({ ...realNav, notFound }));
+const { AuditList } = await import("./AuditList");
 const { AuditRun, describeStep } = await import("./AuditRun");
 const { default: AuditRunPage } = await import("@/app/audit/[id]/page");
 
@@ -97,7 +98,7 @@ describe("describeStep", () => {
       { kind: "duration", block: { ref: "split_head", step: 0 }, minutes: 30 },
       { kind: "assign", block: { ref: "split_tail", step: 0 }, ticket: { ref: "created", step: 1 } },
     ];
-    expect(describeStep(steps[2], steps, f4)).toBe("Move the second part of block 4 (09:00–09:30) to the ticket from step 1");
+    expect(describeStep(steps[2], steps, f4)).toBe("Move the second part of block 4 (09:00–09:30) to the ticket from step 2");
     expect(describeStep(steps[1], steps, f4)).toBe("Make the first part of block 4 (09:00–09:30) 30 min long");
   });
 });
@@ -132,7 +133,7 @@ describe("AuditRun", () => {
         ])}
       />,
     );
-    expect(screen.getByText("weird_text")).toBeTruthy();
+    expect(screen.getByText("Odd text").getAttribute("title")).toBe("weird_text");
     expect(screen.getByText("Lagaði þýðingu á æfingu")).toBeTruthy();
     expect(screen.getByText("Split block 4 after 30 min")).toBeTruthy();
     expect(screen.getByText("stale").className).toContain("au-chip--stale");
@@ -213,5 +214,115 @@ describe("audit run page", () => {
     callImpl.mockImplementationOnce(async () => audit([finding({ title: "Hello" })]));
     await page();
     expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Hello");
+  });
+});
+
+describe("step references", () => {
+  it("count from 1 like the numbered list, also when the split's block is unknown (no step ?)", () => {
+    const steps: Step[] = [{ kind: "split", block: { ref: "split_head", step: 5 }, first_minutes: 10 }];
+    expect(describeStep({ kind: "duration", block: { ref: "split_tail", step: 0 }, minutes: 5 }, steps, [])).toBe(
+      "Make the second part of the split in step 1 5 min long",
+    );
+  });
+});
+
+describe("note save state", () => {
+  it("shows Saving… while the save runs, then Saved, and clears on the next edit", async () => {
+    let finish: (v: Saved) => void = () => {};
+    saveAuditNote.mockImplementationOnce(() => new Promise<Saved>((r) => (finish = r)));
+    render(<AuditRun audit={audit([finding({ id: 9 })])} />);
+    const box = screen.getByLabelText("Note");
+    const status = () => document.querySelector(".au-save") as HTMLElement;
+    expect(status().getAttribute("aria-live")).toBe("polite");
+    fireEvent.change(box, { target: { value: "x" } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(status().textContent).toBe("Saving…"));
+    finish({ ok: true, data: {} as Finding });
+    await waitFor(() => expect(status().textContent).toBe("Saved"));
+    fireEvent.change(box, { target: { value: "xy" } });
+    expect(status().textContent).toBe("");
+  });
+
+  it("does not claim Saved when the save failed", async () => {
+    saveAuditNote.mockImplementationOnce(async () => ({ ok: false, error: "nope" }));
+    render(<AuditRun audit={audit([finding({ id: 9 })])} />);
+    const box = screen.getByLabelText("Note");
+    fireEvent.change(box, { target: { value: "x" } });
+    fireEvent.blur(box);
+    await screen.findByRole("alert");
+    expect((document.querySelector(".au-save") as HTMLElement).textContent).toBe("");
+  });
+});
+
+describe("labels and groups", () => {
+  it("labels Evidence and Fix groups, and counts findings per day with the singular", () => {
+    render(
+      <AuditRun
+        audit={audit([
+          finding({ id: 1, day: "2026-11-02", steps: [{ kind: "split", block: { ref: "id", id: 1 }, first_minutes: 5 }] }),
+          finding({ id: 2, day: "2026-11-04" }),
+          finding({ id: 3, day: "2026-11-04" }),
+        ])}
+      />,
+    );
+    expect(screen.getAllByText("Evidence", { selector: "p" })).toHaveLength(3);
+    expect(screen.getByText("Fix", { selector: "p" })).toBeTruthy();
+    expect(screen.getByText("1 finding")).toBeTruthy();
+    expect(screen.getByText("2 findings")).toBeTruthy();
+  });
+
+  it("falls back to the raw id for an unknown check", () => {
+    render(<AuditRun audit={audit([finding({ check: "brand_new_check" })])} />);
+    expect(screen.getByText("brand_new_check")).toBeTruthy();
+  });
+});
+
+describe("AuditList", () => {
+  const item = (over: object) => ({
+    id: 1,
+    created_at: "2026-11-09T08:00:00Z",
+    period: { kind: "week" as const, start: "2026-11-02", end: "2026-11-08" },
+    findings: 1,
+    open: 1,
+    noted: 0,
+    ...over,
+  });
+
+  it("says '1 finding' not '1 findings'", () => {
+    render(<AuditList audits={[item({ findings: 1 }), item({ id: 2, findings: 0 }), item({ id: 3, findings: 3 })]} />);
+    expect(screen.getByText(/^1 finding · /)).toBeTruthy();
+    expect(screen.getByText(/^0 findings · /)).toBeTruthy();
+    expect(screen.getByText(/^3 findings · /)).toBeTruthy();
+  });
+
+  it("offers Retry when the daemon is unreachable", () => {
+    render(<AuditList audits={null} />);
+    expect(screen.getByRole("link", { name: "Retry" }).getAttribute("href")).toBe("/audit");
+  });
+});
+
+describe("audit run page header", () => {
+  const page = async (a: Audit) => {
+    callImpl.mockImplementationOnce(async () => a);
+    render(await AuditRunPage({ params: Promise.resolve({ id: "7" }) }));
+  };
+
+  it("shows one date when start equals end, and the counts line", async () => {
+    await page({
+      ...audit([
+        finding({ id: 1, status: "open", note: "Spurðu Jón" }),
+        finding({ id: 2, status: "applied" }),
+        finding({ id: 3, status: "open", note: "" }),
+      ]),
+      period: { kind: "day", start: "2026-11-03", end: "2026-11-03" },
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2026-11-03");
+    expect(document.querySelector(".au-counts")?.textContent).toBe("3 findings · 2 open · 1 noted");
+  });
+
+  it("shows the range for a week and the singular count", async () => {
+    await page(audit([finding({ status: "open" })]));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2026-11-02 – 2026-11-08");
+    expect(document.querySelector(".au-counts")?.textContent).toBe("1 finding · 1 open · 0 noted");
   });
 });
