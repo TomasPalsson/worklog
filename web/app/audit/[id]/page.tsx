@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { kindLabel, periodLabel } from "@/components/AuditList";
 import { AuditRun } from "@/components/AuditRun";
 import { DaemonError } from "@/lib/daemon";
-import { fetchAudit } from "@/lib/daemonAudit";
+import { fetchAudit, loadAuditDetails } from "@/lib/daemonAudit";
 
 export const metadata = {
   title: "Audit · worklog",
@@ -42,7 +42,7 @@ export default async function AuditRunPage({ params }: { params: Promise<{ id: s
       <h1>
         {kindLabel(audit)}: {periodLabel(audit)}
       </h1>
-      <AuditRun audit={audit} />
+      <AuditRun audit={audit} details={await loadAuditDetails(audit)} />
     </>
   );
 }

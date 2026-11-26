@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { saveAuditNote } from "@/app/actions-audit";
 import type { Audit, CheckId, Finding } from "@/lib/audit_contract";
+import { type AuditDetails, FindingBlocks } from "./AuditBlocks";
 import { findingsLabel } from "./AuditList";
 import { ApplyBar, ApproveRow, type Approval, Result, useApply } from "./AuditApply";
 import { describeStep } from "./auditWords";
@@ -73,12 +74,45 @@ function NoteError({ error, onRetry }: { error: string; onRetry: () => void }) {
   );
 }
 
+type NoteFieldProps = {
+  id: string;
+  value: string;
+  state: SaveState;
+  error: string | null;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+  onCancel: () => void;
+  onRetry: () => void;
+};
+
+function NoteField({ id, value, state, error, onChange, onBlur, onCancel, onRetry }: NoteFieldProps) {
+  return (
+    <div className="au-note au-note--in">
+      <div className="au-note-head">
+        <label htmlFor={id}>Note</label>
+        <SaveStatus state={state} />
+      </div>
+      <textarea
+        id={id}
+        value={value}
+        rows={2}
+        autoFocus
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+      />
+      {error && <NoteError error={error} onRetry={onRetry} />}
+    </div>
+  );
+}
+
 function NoteBox({ finding, onSaved }: { finding: Finding; onSaved: (note: string) => void }) {
   const [value, setValue] = useState(finding.note ?? "");
   const [saved, setSaved] = useState(finding.note ?? "");
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const escaped = useRef(false);
 
   useEffect(() => {
     if (state !== "saved") return;
@@ -103,30 +137,36 @@ function NoteBox({ finding, onSaved }: { finding: Finding; onSaved: (note: strin
   }
 
   async function blur() {
+    if (escaped.current) return;
     if (await save()) setOpen(false);
   }
 
-  if (!open) return <NoteCollapsed saved={saved} state={state} onOpen={() => setOpen(true)} />;
+  function cancel() {
+    escaped.current = true;
+    setValue(saved);
+    setError(null);
+    setOpen(false);
+  }
+
+  if (!open) return <NoteCollapsed saved={saved} state={state} onOpen={() => {
+    escaped.current = false;
+    setOpen(true);
+  }} />;
 
   return (
-    <div className="au-note au-note--in">
-      <div className="au-note-head">
-        <label htmlFor={`au-note-${finding.id}`}>Note</label>
-        <SaveStatus state={state} />
-      </div>
-      <textarea
-        id={`au-note-${finding.id}`}
-        value={value}
-        rows={2}
-        autoFocus
-        onChange={(e) => {
-          setValue(e.target.value);
-          setState("idle");
-        }}
-        onBlur={blur}
-      />
-      {error && <NoteError error={error} onRetry={save} />}
-    </div>
+    <NoteField
+      id={`au-note-${finding.id}`}
+      value={value}
+      state={state}
+      error={error}
+      onChange={(v) => {
+        setValue(v);
+        setState("idle");
+      }}
+      onBlur={blur}
+      onCancel={cancel}
+      onRetry={save}
+    />
   );
 }
 
@@ -135,21 +175,23 @@ function FindingCard({
   note,
   onNote,
   approval,
+  details,
 }: {
   f: Finding;
   note: string | null;
   onNote: (note: string) => void;
   approval: Approval;
+  details: AuditDetails | null;
 }) {
   const Icon = STATUS_ICON[f.status];
   const label = CHECK_LABELS[f.check as CheckId] ?? f.check;
+  const folded = f.status === "applied";
   return (
     <li className="au-finding" id={`au-f-${f.id}`} tabIndex={-1}>
+      <h3 className="au-problem">{f.title}</h3>
       <div className="au-finding-head">
-        <h3>{f.title}</h3>
         <span className="au-check" title={f.check}>
           {label}
-          {label !== f.check && <span className="sr-only"> ({f.check})</span>}
         </span>
         <span className={`au-chip au-chip--${f.status}`}>
           <Icon size={14} />
@@ -166,7 +208,8 @@ function FindingCard({
           </ul>
         </>
       )}
-      {f.steps.length > 0 && (
+      {!folded && <FindingBlocks f={f} details={details} />}
+      {!folded && f.steps.length > 0 && (
         <>
           <p className="au-label">Fix</p>
           <ol className="au-steps">
@@ -191,14 +234,14 @@ function FindingCard({
       )}
       {(f.status === "applied" || f.status === "failed") && <Result f={f} scale={approval.scale} />}
       <ApproveRow f={f} noted={Boolean(note)} a={approval} />
-      <NoteBox finding={f} onSaved={onNote} />
+      {!folded && <NoteBox finding={f} onSaved={onNote} />}
     </li>
   );
 }
 
 export { describeStep };
 
-export function AuditRun({ audit: initial }: { audit: Audit }) {
+export function AuditRun({ audit: initial, details = null }: { audit: Audit; details?: AuditDetails | null }) {
   const apply = useApply(initial);
   const { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle } = apply;
 
@@ -236,12 +279,14 @@ export function AuditRun({ audit: initial }: { audit: Audit }) {
                 key={f.id}
                 f={f}
                 note={noteOf(f)}
+                details={details}
                 onNote={(n) => setNotes((m) => ({ ...m, [f.id]: n }))}
                 approval={{
                   ticked: !optedOut.has(f.id),
                   onTick: () => flip(f.id),
                   scale: scale[f.id] ?? [],
                   pick: apply.needsPick(f),
+                  skipped: apply.skipped(f),
                   onScale: (k) => setScale((m) => ({ ...m, [f.id]: toggle(m[f.id] ?? [], k) })),
                 }}
               />

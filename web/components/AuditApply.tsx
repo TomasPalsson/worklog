@@ -10,6 +10,7 @@ export type Approval = {
   scale: string[];
   onScale: (key: string) => void;
   pick: boolean;
+  skipped: boolean;
 };
 
 export function Result({ f, scale }: { f: Finding; scale: string[] }) {
@@ -47,6 +48,13 @@ export function ApproveRow({ f, noted, a }: { f: Finding; noted: boolean; a: App
         Has a note — handled in chat
       </p>
     );
+  if (a.skipped)
+    return (
+      <p className="au-handled">
+        <TasksIcon size={14} />
+        Skipped — not approved
+      </p>
+    );
   return (
     <div className="au-approve">
       <label>
@@ -77,6 +85,18 @@ export function ApproveRow({ f, noted, a }: { f: Finding; noted: boolean; a: App
   );
 }
 
+function outcomeOf(audit: Audit, sent: Set<number>) {
+  const ran = audit.findings.filter((f) => sent.has(f.id));
+  const n = (st: Finding["status"]) => ran.filter((f) => f.status === st).length;
+  const open = n("open");
+  const first = [...ran].sort((a, b) => a.day.localeCompare(b.day))[0];
+  return {
+    text: `${n("applied")} applied · ${n("failed")} failed · ${n("stale")} stale${open ? ` · ${open} still open` : ""}`,
+    focusId: first?.id ?? 0,
+    sent,
+  };
+}
+
 export function useApply(initial: Audit) {
   const [audit, setAudit] = useState(initial);
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -84,7 +104,8 @@ export function useApply(initial: Audit) {
   const [scale, setScale] = useState<Record<number, string[]>>({});
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ text: string; focusId: number } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [outcome, setOutcome] = useState<{ text: string; focusId: number; sent: Set<number> } | null>(null);
 
   useEffect(() => {
     if (!outcome) return;
@@ -98,7 +119,9 @@ export function useApply(initial: Audit) {
   const needsPick = (f: Finding) =>
     f.steps.some((s) => s.kind === "scale_day") &&
     !f.steps.some((s) => s.kind === "scale_day" && s.candidates.some((k) => (scale[f.id] ?? []).includes(k)));
-  const approved = applicable.filter((f) => !optedOut.has(f.id) && !needsPick(f));
+  const ticked = applicable.filter((f) => !optedOut.has(f.id));
+  const approved = ticked.filter((f) => !needsPick(f));
+  const skipped = (f: Finding) => outcome !== null && !outcome.sent.has(f.id);
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const flip = (id: number) =>
@@ -120,47 +143,59 @@ export function useApply(initial: Audit) {
     setError(null);
     const r = await applyAudit(audit.id, items);
     setApplying(false);
+    setConfirming(false);
     if (!r.ok) return setError(r.error);
     setAudit(r.data);
     setNotes({});
-    const sent = new Set(items.map((i) => i.finding_id));
-    const ran = r.data.findings.filter((f) => sent.has(f.id));
-    const n = (st: Finding["status"]) => ran.filter((f) => f.status === st).length;
-    const open = n("open");
-    const first = [...ran].sort((a, b) => a.day.localeCompare(b.day))[0];
-    setOutcome({
-      text: `${n("applied")} applied · ${n("failed")} failed · ${n("stale")} stale${open ? ` · ${open} still open` : ""}`,
-      focusId: first?.id ?? 0,
-    });
+    setOutcome(outcomeOf(r.data, new Set(items.map((i) => i.finding_id))));
   }
-  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, applicable, apply, error, outcome, needsPick };
+  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, ticked, applicable, apply, error, outcome, needsPick, skipped, confirming, setConfirming };
 }
 
 
-export function ApplyBar({ a }: { a: ReturnType<typeof useApply> }) {
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+function ApplyAction({ a }: { a: ReturnType<typeof useApply> }) {
   const reason = a.approved.length === 0 ? "Tick at least one finding" : null;
+  const stuck = a.ticked.length - a.approved.length;
+  if (a.confirming || a.applying)
+    return (
+      <>
+        <span className="au-apply-reason">
+          Apply {a.approved.length} {plural(a.approved.length, "fix", "fixes")}: {a.approved.map((f) => f.title).join("; ")} — confirm
+        </span>
+        <button type="button" className="action-btn primary au-apply-btn" onClick={a.apply} disabled={a.applying}>
+          {a.applying ? "Applying…" : "Confirm"}
+        </button>
+        {!a.applying && (
+          <button type="button" className="au-note-btn" onClick={() => a.setConfirming(false)}>
+            Cancel
+          </button>
+        )}
+      </>
+    );
+  return (
+    <>
+      <button
+        type="button"
+        className="action-btn primary au-apply-btn"
+        onClick={() => a.setConfirming(true)}
+        disabled={a.approved.length === 0}
+        title={reason ?? undefined}
+      >
+        {stuck > 0
+          ? `Apply ${a.approved.length} of ${a.ticked.length} — ${stuck} ${plural(stuck, "needs", "need")} a ticket`
+          : `Apply ${a.approved.length} approved`}
+      </button>
+      {reason && <span className="au-apply-reason">{reason}</span>}
+    </>
+  );
+}
+
+export function ApplyBar({ a }: { a: ReturnType<typeof useApply> }) {
   return (
     <div className="au-apply">
-      {a.applicable.length === 0 ? (
-        <span className="au-apply-reason">Nothing left to apply</span>
-      ) : (
-        <>
-          <button
-            type="button"
-            className="action-btn primary au-apply-btn"
-            onClick={a.apply}
-            disabled={a.applying || a.approved.length === 0}
-            title={reason ?? undefined}
-            aria-describedby="au-apply-once"
-          >
-            {a.applying ? "Applying…" : `Apply ${a.approved.length} approved`}
-          </button>
-          <span id="au-apply-once" className="au-apply-reason">
-            Can’t be undone here
-          </span>
-          {reason && !a.applying && <span className="au-apply-reason">{reason}</span>}
-        </>
-      )}
+      {!a.outcome && (a.applicable.length === 0 ? <span className="au-apply-reason">Nothing left to apply</span> : <ApplyAction a={a} />)}
       <span className="au-outcome" aria-live="polite">
         {a.outcome?.text}
       </span>
@@ -168,6 +203,9 @@ export function ApplyBar({ a }: { a: ReturnType<typeof useApply> }) {
         <p className="au-error" role="alert">
           <FlagIcon size={14} />
           Couldn’t apply: {a.error}
+          <button type="button" className="au-note-btn" onClick={a.apply}>
+            Retry
+          </button>
         </p>
       )}
     </div>

@@ -1,5 +1,7 @@
 import type { ApplyBody, Audit, AuditListItem, Finding } from "./audit_contract";
-import { call } from "./daemon";
+import { type AuditDetails, blockIdsOf, proposedKeysOf } from "@/components/AuditBlocks";
+import { call, loadDaySummary } from "./daemon";
+import { detail } from "./daemonHub";
 
 export async function fetchAudits(): Promise<AuditListItem[]> {
   return call("GET", "/audit/runs");
@@ -15,4 +17,26 @@ export async function saveAuditNote(id: number, note: string | null): Promise<Fi
 
 export async function applyAudit(id: number, body: ApplyBody): Promise<Audit> {
   return call("POST", `/audit/runs/${id}/apply`, body);
+}
+
+export async function loadAuditDetails(audit: Audit): Promise<AuditDetails> {
+  const blocks: AuditDetails["blocks"] = {};
+  const days = [...new Set(audit.findings.filter((f) => blockIdsOf(f).length > 0).map((f) => f.day))];
+  const loaded = await Promise.allSettled(days.map((d) => loadDaySummary(d)));
+  for (const r of loaded) {
+    if (r.status === "rejected") console.error("Audit: day fetch failed", r.reason);
+    else for (const b of r.value.blocks ?? []) blocks[b.id] = b;
+  }
+  const keys = new Set<string>();
+  for (const f of audit.findings) {
+    for (const id of blockIdsOf(f)) if (blocks[id]?.jira_issue) keys.add(blocks[id].jira_issue as string);
+    proposedKeysOf(f).forEach((k) => keys.add(k));
+  }
+  const tickets: AuditDetails["tickets"] = {};
+  const fetched = await Promise.allSettled([...keys].map((k) => detail(k)));
+  fetched.forEach((r, i) => {
+    if (r.status === "fulfilled") tickets[[...keys][i]] = r.value;
+    else console.error("Audit: ticket fetch failed", r.reason);
+  });
+  return { blocks, tickets };
 }

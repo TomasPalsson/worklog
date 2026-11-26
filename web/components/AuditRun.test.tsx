@@ -438,11 +438,11 @@ describe("collapsed note", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
-  it("keeps the check id out of sight but in the title and as screen-reader text", () => {
+  it("keeps the check id out of sight, in the title only", () => {
     render(<AuditRun audit={audit([finding({ check: "weird_text" })])} />);
     const label = screen.getByText("Odd text");
     expect(label.getAttribute("title")).toBe("weird_text");
-    expect(label.querySelector(".sr-only")?.textContent).toBe(" (weird_text)");
+    expect(label.querySelector(".sr-only")).toBeNull(); // catches the raw id read out by a screen reader
     expect(document.querySelector("code")).toBeNull();
   });
 
@@ -517,6 +517,10 @@ describe("approve and apply", () => {
   const withSteps = (id: number, over: Partial<Finding> = {}) => finding({ id, title: `F${id}`, steps: [split], ...over });
   const box = (id: number) => screen.queryByRole("checkbox", { name: `Approve F${id}` }) as HTMLInputElement | null;
   const applyBtn = () => screen.getByRole("button", { name: /^Apply/ }) as HTMLButtonElement;
+  const confirm = () => {
+    fireEvent.click(applyBtn());
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  };
 
   it("ticks every open finding with steps by default, and gives none to findings without steps", () => {
     render(<AuditRun audit={audit([withSteps(1), finding({ id: 2, title: "F2" })])} />);
@@ -560,7 +564,7 @@ describe("approve and apply", () => {
     applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
     render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3)])} />);
     fireEvent.click(box(2) as HTMLInputElement);
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(applyAudit).toHaveBeenCalledTimes(1));
     expect(applyAudit).toHaveBeenCalledWith(7, [
       { finding_id: 1, scale_tickets: [] },
@@ -571,7 +575,7 @@ describe("approve and apply", () => {
   it("never sends a noted finding", async () => {
     applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
     render(<AuditRun audit={audit([withSteps(1, { note: "x" }), withSteps(2)])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(applyAudit).toHaveBeenCalled());
     expect((applyAudit.mock.calls[0][1] as ApplyItem[]).map((i) => i.finding_id)).toEqual([2]);
   });
@@ -581,9 +585,11 @@ describe("approve and apply", () => {
     applyAudit.mockImplementation(() => new Promise<Applied>((r) => (finish = r)));
     render(<AuditRun audit={audit([withSteps(1)])} />);
     fireEvent.click(applyBtn());
-    fireEvent.click(applyBtn());
+    const go = screen.getByRole("button", { name: "Confirm" });
+    fireEvent.click(go);
+    fireEvent.click(go);
     expect(applyAudit).toHaveBeenCalledTimes(1); // catches no in-flight guard
-    expect(applyBtn().disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Applying…" }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => finish({ ok: true, data: audit([withSteps(1, { status: "applied" })]) }));
   });
 
@@ -602,7 +608,7 @@ describe("approve and apply", () => {
     for (const k of ["A-1", "A-2", "A-3"]) expect(tick(k).checked).toBe(false); // catches default-all-ticked
     fireEvent.click(tick("A-3"));
     fireEvent.click(tick("A-1"));
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(applyAudit).toHaveBeenCalled());
     expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 5, scale_tickets: ["A-1", "A-3"] }]);
   });
@@ -613,7 +619,7 @@ describe("approve and apply", () => {
     fireEvent.click(tick("A-1"));
     fireEvent.click(tick("A-2"));
     fireEvent.click(tick("A-2"));
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(applyAudit).toHaveBeenCalled());
     expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 5, scale_tickets: ["A-1"] }]);
   });
@@ -621,12 +627,12 @@ describe("approve and apply", () => {
   it("asks for a ticket on a ticked scale finding with none picked, and neither counts nor sends it", () => {
     render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] }), withSteps(1)])} />);
     expect(screen.getByText("Pick at least one ticket")).toBeTruthy();
-    expect(applyBtn().textContent).toBe("Apply 1 approved"); // catches counting the unpicked scale finding
+    expect(applyBtn().textContent).toBe("Apply 1 of 2 — 1 needs a ticket"); // catches counting the unpicked scale finding
     fireEvent.click(tick("A-1"));
     expect(screen.queryByText("Pick at least one ticket")).toBeNull();
     expect(applyBtn().textContent).toBe("Apply 2 approved");
     fireEvent.click(tick("A-1"));
-    expect(applyBtn().textContent).toBe("Apply 1 approved");
+    expect(applyBtn().textContent).toBe("Apply 1 of 2 — 1 needs a ticket");
   });
 
   it("does not nag about tickets once the scale finding is opted out", () => {
@@ -638,7 +644,7 @@ describe("approve and apply", () => {
   it("sends only the picked scale finding when another has none picked", async () => {
     applyAudit.mockResolvedValue({ ok: true, data: audit([]) });
     render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [scale] }), withSteps(1)])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(applyAudit).toHaveBeenCalled());
     expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 1, scale_tickets: [] }]);
   });
@@ -654,7 +660,7 @@ describe("approve and apply", () => {
       ]),
     });
     render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3)])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     expect(await screen.findByText("Applied")).toBeTruthy();
     expect(screen.getByText("Failed").className).toContain("au-chip--failed");
     expect(screen.getByText("Stale").className).toContain("au-chip--stale");
@@ -671,7 +677,7 @@ describe("approve and apply", () => {
       data: audit([withSteps(1, { status: "applied", result: { done: [], created_keys: [], new_block_ids: [] } })]),
     });
     render(<AuditRun audit={audit([withSteps(1)])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     await screen.findByText("Applied");
     expect(document.querySelector(".au-result")).toBeNull();
   });
@@ -679,7 +685,7 @@ describe("approve and apply", () => {
   it("shows the apply error and keeps the page as it was (catches swallowed error)", async () => {
     applyAudit.mockResolvedValue({ ok: false, error: "audit 7 is already being applied" });
     render(<AuditRun audit={audit([withSteps(1)])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     expect((await screen.findByRole("alert")).textContent).toContain("audit 7 is already being applied");
     expect(screen.getByText("Open")).toBeTruthy();
     expect(box(1)?.checked).toBe(true);
@@ -706,8 +712,8 @@ describe("approve and apply", () => {
     let finish: (v: Applied) => void = () => {};
     applyAudit.mockImplementation(() => new Promise<Applied>((r) => (finish = r)));
     render(<AuditRun audit={audit([withSteps(1)])} />);
-    fireEvent.click(applyBtn());
-    expect(applyBtn().textContent).toBe("Applying…");
+    confirm();
+    expect(screen.getByRole("button", { name: "Applying…" })).toBeTruthy();
     expect(screen.queryByText("Tick at least one finding")).toBeNull();
     expect(document.querySelector(".au-outcome")?.getAttribute("aria-live")).toBe("polite");
     expect(document.querySelector(".au-apply")?.getAttribute("aria-live")).toBeNull(); // not the whole bar
@@ -777,7 +783,7 @@ describe("approve and apply", () => {
     applyAudit.mockResolvedValue({ ok: true, data: audit([applied(steps, [], {})]) });
     render(<AuditRun audit={audit([finding({ id: 1, title: "F1", steps })])} />);
     for (const k of ticks) fireEvent.click(tick(k));
-    fireEvent.click(applyBtn());
+    confirm();
     await screen.findByText("Applied");
   };
 
@@ -814,7 +820,7 @@ describe("approve and apply", () => {
       ]),
     });
     render(<AuditRun audit={audit([withSteps(1), withSteps(2), withSteps(3), withSteps(4), withSteps(5, { note: "n" })])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(document.querySelector(".au-outcome")?.textContent).toBe("2 applied · 1 failed · 1 stale"));
   });
 
@@ -824,7 +830,7 @@ describe("approve and apply", () => {
       data: audit([withSteps(1, { day: "2026-11-04", status: "applied" }), withSteps(2, { day: "2026-11-02", status: "applied" })]),
     });
     render(<AuditRun audit={audit([withSteps(1, { day: "2026-11-04" }), withSteps(2, { day: "2026-11-02" })])} />);
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(document.activeElement?.id).toBe("au-f-2")); // earliest day, not first in storage order
   });
 
@@ -832,7 +838,7 @@ describe("approve and apply", () => {
     applyAudit.mockResolvedValue({ ok: true, data: audit([withSteps(1, { status: "applied" }), withSteps(2)]) });
     render(<AuditRun audit={audit([withSteps(1), withSteps(2)])} />);
     expect(document.querySelector(".au-counts")?.textContent).toBe("2 findings · 2 open · 0 noted");
-    fireEvent.click(applyBtn());
+    confirm();
     await waitFor(() => expect(document.querySelector(".au-counts")?.textContent).toBe("2 findings · 1 open · 0 noted"));
   });
 
@@ -869,17 +875,94 @@ describe("approve and apply", () => {
     expect(screen.queryByText("Tick at least one finding")).toBeNull();
   });
 
-  it("says Nothing left to apply after a successful apply re-renders", async () => {
-    applyAudit.mockResolvedValue({ ok: true, data: audit([withSteps(1, { status: "applied" })]) });
-    render(<AuditRun audit={audit([withSteps(1)])} />);
-    fireEvent.click(applyBtn());
-    expect(await screen.findByText("Nothing left to apply")).toBeTruthy();
+  it("shows only the outcome line after a successful apply: no button, no reason, no Nothing left", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([withSteps(1, { status: "applied" }), withSteps(2)]) });
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2)])} />);
+    fireEvent.click(box(2) as HTMLInputElement);
+    confirm();
+    await waitFor(() => expect(document.querySelector(".au-outcome")?.textContent).toBe("1 applied · 0 failed · 0 stale"));
+    expect(screen.queryByRole("button", { name: /^(Apply|Confirm)/ })).toBeNull(); // catches a bar that stays open for a second apply
+    expect(screen.queryByText("Tick at least one finding")).toBeNull();
+    expect(screen.queryByText("Nothing left to apply")).toBeNull();
   });
 
-  it("states it is one-shot and points the button at that text", () => {
+  it("asks to confirm with the fix titles before anything is sent, and Cancel sends nothing", () => {
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2)])} />);
+    fireEvent.click(applyBtn());
+    expect(screen.getByText("Apply 2 fixes: F1; F2 — confirm")).toBeTruthy();
+    expect(applyAudit).not.toHaveBeenCalled(); // catches applying on the first click
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(applyBtn().textContent).toBe("Apply 2 approved");
+    expect(applyAudit).not.toHaveBeenCalled();
+  });
+
+  it("says fix in the singular for one finding", () => {
     render(<AuditRun audit={audit([withSteps(1)])} />);
-    const id = applyBtn().getAttribute("aria-describedby") as string;
-    expect(document.getElementById(id)?.textContent).toBe("Can’t be undone here");
+    fireEvent.click(applyBtn());
+    expect(screen.getByText("Apply 1 fix: F1 — confirm")).toBeTruthy();
+  });
+
+  it("says 'need' for two findings without a ticket", () => {
+    const s2: Step = { kind: "scale_day", day: "2026-11-02", candidates: ["A-1"] };
+    render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps: [s2] }), finding({ id: 6, title: "F6", steps: [s2] })])} />);
+    expect(screen.getByRole("button", { name: "Apply 0 of 2 — 2 need a ticket" })).toBeTruthy();
+  });
+
+  it("offers Retry on an apply error that re-sends the same findings", async () => {
+    applyAudit.mockResolvedValueOnce({ ok: false, error: "boom" });
+    applyAudit.mockResolvedValueOnce({ ok: true, data: audit([withSteps(1, { status: "applied" })]) });
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    confirm();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(applyAudit).toHaveBeenCalledTimes(2));
+    expect(applyAudit.mock.calls[1][1]).toEqual(applyAudit.mock.calls[0][1]);
+  });
+
+  it("marks an unticked finding 'Skipped — not approved' after the apply, not a finding that was applied", async () => {
+    applyAudit.mockResolvedValue({ ok: true, data: audit([withSteps(1, { status: "applied" }), withSteps(2)]) });
+    render(<AuditRun audit={audit([withSteps(1), withSteps(2)])} />);
+    fireEvent.click(box(2) as HTMLInputElement);
+    expect(screen.queryByText("Skipped — not approved")).toBeNull(); // catches showing it before the apply
+    confirm();
+    await screen.findByText("Skipped — not approved");
+    expect(screen.getAllByText("Skipped — not approved")).toHaveLength(1);
+  });
+
+  it("folds an applied card: no Fix list, no note button, Evidence and Result stay", () => {
+    const steps: Step[] = [{ kind: "describe", block: { ref: "id", id: 1 }, description: "x" }];
+    render(<AuditRun audit={audit([applied(steps, [], { done: ["d"] })])} />);
+    expect(screen.queryByText("Fix")).toBeNull();
+    expect(screen.queryByRole("button", { name: /note/i })).toBeNull();
+    expect(screen.getByText("Evidence")).toBeTruthy();
+    expect(document.querySelector(".au-result")).toBeTruthy();
+  });
+
+  it("keeps the Fix list and note button on failed and stale cards", () => {
+    render(<AuditRun audit={audit([withSteps(1, { status: "failed", error: "x" }), withSteps(2, { status: "stale" })])} />);
+    expect(screen.getAllByText("Fix")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Add note" })).toHaveLength(2);
+  });
+
+  it("puts the problem sentence first in the card, before the check and status", () => {
+    render(<AuditRun audit={audit([withSteps(1, { title: "Ticket is wrong for this block" })])} />);
+    const first = document.querySelector(".au-finding")?.firstElementChild as HTMLElement;
+    expect(first.tagName).toBe("H3");
+    expect(first.textContent).toBe("Ticket is wrong for this block");
+    expect(first.className).toBe("au-problem");
+  });
+
+  it("Escape in the note reverts to the saved text and closes without saving", () => {
+    render(<AuditRun audit={audit([finding({ id: 4, note: "saved" })])} />);
+    const area = openNote("Edit note");
+    fireEvent.change(area, { target: { value: "typed" } });
+    fireEvent.keyDown(area, { key: "Escape" });
+    expect(screen.queryByLabelText("Note")).toBeNull();
+    fireEvent.blur(area);
+    expect(saveAuditNote).not.toHaveBeenCalled(); // catches saving the typed text on the blur Escape causes
+    expect(screen.getByText("saved")).toBeTruthy(); // catches keeping the typed text
+    expect(screen.queryByText("typed")).toBeNull();
+    expect((openNote("Edit note")).value).toBe("saved");
   });
 
   it("labels the scale candidates", () => {
