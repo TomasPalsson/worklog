@@ -12,6 +12,7 @@ const realDaemon = { ...(await import("@/lib/daemon")) };
 mock.module("@/lib/daemon", () => ({ ...realDaemon, call: (m: string, p: string, b?: unknown) => callImpl(m, p, b) }));
 const { AuditRun } = await import("./AuditRun");
 const { marksFor } = await import("./AuditBlocks");
+const { loadAuditDetails } = await import("@/lib/daemonAudit");
 const { default: AuditRunPage } = await import("@/app/audit/[id]/page");
 
 afterEach(cleanup);
@@ -248,6 +249,15 @@ describe("audit page fetches", () => {
     await page();
     expect(paths()).toEqual(["/audit/runs/7", "/days/2026-11-02", "/tickets/ABC-1/detail", "/tickets/ABC-2/detail"]); // catches a fetch per finding
     expect(document.querySelectorAll(".au-block")).toHaveLength(2);
+  });
+
+  it("hands the client only the ticket fields the UI uses, never the Jira description", async () => {
+    const f1 = finding([]);
+    callImpl.mockImplementationOnce(async () => ({ blocks: [block()] }));
+    callImpl.mockImplementationOnce(async () => ({ ...ticket(), description: "SECRET JIRA BODY", comments: [{ id: "1" }] }));
+    const d = await loadAuditDetails(audit([f1]));
+    expect(Object.keys(d.tickets["ABC-1"]).sort()).toEqual(["key", "status", "status_category", "summary", "updated"]);
+    expect(JSON.stringify(d)).not.toContain("SECRET JIRA BODY");
   });
 
   it("still renders the audit when the day fetch fails, with the unavailable line", async () => {

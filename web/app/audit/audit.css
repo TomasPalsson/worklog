@@ -163,7 +163,9 @@
 .au-block p { margin: 0; }
 .au-block-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .au-block-head span, .au-block-src { color: var(--fg-muted); }
-.au-block-link { margin-left: auto; color: var(--fg); }
+.au-block-link { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; margin-left: auto; color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); text-decoration: none; transition: background-color 140ms ease-out, transform 120ms ease-out; }
+@media (hover: hover) { .au-block-link:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); } }
+.au-block-link:active { transform: translateY(1px); background: var(--bg-sunk); }
 .au-mark { color: var(--amber-ink); font-weight: 600; }
 .au-change del { color: var(--fg-muted); }
 .au-change ins { text-decoration: none; background: var(--sage-bg); color: var(--sage-ink); padding: 0 4px; border-radius: 3px; }

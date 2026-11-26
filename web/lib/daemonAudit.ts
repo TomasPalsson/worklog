@@ -35,7 +35,10 @@ export async function loadAuditDetails(audit: Audit): Promise<AuditDetails> {
   const tickets: AuditDetails["tickets"] = {};
   const fetched = await Promise.allSettled([...keys].map((k) => detail(k)));
   fetched.forEach((r, i) => {
-    if (r.status === "fulfilled") tickets[[...keys][i]] = r.value;
+    if (r.status === "fulfilled") {
+      const { key, summary, status, status_category, updated } = r.value;
+      tickets[[...keys][i]] = { key, summary, status, status_category, updated };
+    }
     else console.error("Audit: ticket fetch failed", r.reason);
   });
   return { blocks, tickets };

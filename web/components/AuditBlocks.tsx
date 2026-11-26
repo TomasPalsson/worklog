@@ -3,7 +3,8 @@ import type { Finding } from "@/lib/audit_contract";
 import { formatDuration, formatProjectPath, formatRange } from "@/lib/format";
 import type { Block, TicketDetail } from "@/lib/types";
 
-export type AuditDetails = { blocks: Record<number, Block>; tickets: Record<string, TicketDetail> };
+export type TicketBrief = Pick<TicketDetail, "key" | "summary" | "status" | "status_category" | "updated">;
+export type AuditDetails = { blocks: Record<number, Block>; tickets: Record<string, TicketBrief> };
 
 export const blockIdsOf = (f: Finding): number[] => [
   ...new Set([
@@ -18,7 +19,7 @@ export const proposedKeysOf = (f: Finding): string[] =>
 type Change = { label: string; from: string; to: string };
 
 /** Fields the finding's steps change on one block, in step order; a later step on the same field replaces the new value. */
-function changesFor(b: Block, f: Finding, tickets: Record<string, TicketDetail>): Change[] {
+function changesFor(b: Block, f: Finding, tickets: Record<string, TicketBrief>): Change[] {
   const out = new Map<string, Change>();
   const set = (label: string, from: string, to: string) => out.set(label, { label, from: out.get(label)?.from ?? from, to });
   const named = (key: string) => (tickets[key] ? `${key} ${tickets[key].summary}` : key);
@@ -50,7 +51,7 @@ const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)
 const day = (iso: string) => iso.slice(0, 10);
 
 /** Marks for the block's current ticket: done before the block's day, or a title with no word in common with the block. */
-export function marksFor(b: Block, t: TicketDetail | undefined, blockDay: string): string[] {
+export function marksFor(b: Block, t: TicketBrief | undefined, blockDay: string): string[] {
   if (!t) return [];
   const marks: string[] = [];
   if (t.status_category === "done" && t.updated && day(t.updated) < blockDay) marks.push("Ticket was Done before this day");
@@ -59,7 +60,7 @@ export function marksFor(b: Block, t: TicketDetail | undefined, blockDay: string
   return marks;
 }
 
-function BlockRow({ b, f, tickets }: { b: Block; f: Finding; tickets: Record<string, TicketDetail> }) {
+function BlockRow({ b, f, tickets }: { b: Block; f: Finding; tickets: Record<string, TicketBrief> }) {
   const t = b.jira_issue ? tickets[b.jira_issue] : undefined;
   const marks = marksFor(b, t, f.day);
   const changes = changesFor(b, f, tickets);
