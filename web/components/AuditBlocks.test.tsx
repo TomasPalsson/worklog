@@ -11,7 +11,7 @@ const callImpl = mock(async (_m: string, _p: string, _b?: unknown): Promise<unkn
 const realDaemon = { ...(await import("@/lib/daemon")) };
 mock.module("@/lib/daemon", () => ({ ...realDaemon, call: (m: string, p: string, b?: unknown) => callImpl(m, p, b) }));
 const { AuditRun } = await import("./AuditRun");
-const { marksFor } = await import("./AuditBlocks");
+const { marksFor } = await import("@/lib/auditDetails");
 const { loadAuditDetails } = await import("@/lib/daemonAudit");
 const { default: AuditRunPage } = await import("@/app/audit/[id]/page");
 

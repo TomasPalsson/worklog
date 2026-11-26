@@ -1,5 +1,5 @@
 import type { ApplyBody, Audit, AuditListItem, Finding } from "./audit_contract";
-import { type AuditDetails, blockIdsOf, proposedKeysOf } from "@/components/AuditBlocks";
+import { type AuditDetails, blockIdsOf, proposedKeysOf } from "./auditDetails";
 import { call, loadDaySummary } from "./daemon";
 import { detail } from "./daemonHub";
 

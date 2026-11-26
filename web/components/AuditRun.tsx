@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { saveAuditNote } from "@/app/actions-audit";
 import type { Audit, CheckId, Finding } from "@/lib/audit_contract";
-import { type AuditDetails, FindingBlocks, Keyed } from "./AuditBlocks";
+import type { AuditDetails } from "@/lib/auditDetails";
+import { FindingBlocks, Keyed } from "./AuditBlocks";
 import { findingsLabel } from "./AuditList";
 import { ApplyBar, ApproveRow, type Approval, Result, useApply } from "./AuditApply";
 import { describeStep } from "./auditWords";
