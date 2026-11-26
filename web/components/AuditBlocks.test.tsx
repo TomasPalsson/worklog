@@ -2,7 +2,7 @@
 // Mocks only the server-action and daemon-transport boundaries.
 
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Audit, BlockRef, Finding, Step } from "@/lib/audit_contract";
 import type { Block, TicketDetail } from "@/lib/types";
 
@@ -229,9 +229,26 @@ describe("unavailable details", () => {
     expect(document.querySelector(".au-blocks")).toBeNull();
   });
 
-  it("folds the block rows of an applied finding", () => {
-    show(finding([], { status: "applied" }));
+  it("keeps an applied finding's blocks behind a Show what changed disclosure", () => {
+    show(finding([{ kind: "describe", block: on(5), description: "new" }], { status: "applied" }));
+    const btn = screen.getByRole("button", { name: "Show what changed" });
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector(".au-block")).toBeNull(); // collapsed by default
+    fireEvent.click(btn);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    expect(change("Text")?.querySelector("ins")?.textContent).toBe("new"); // old → new kept as the record
+    fireEvent.click(btn);
     expect(document.querySelector(".au-block")).toBeNull();
+  });
+
+  it("has no disclosure on an open finding", () => {
+    show(finding([]));
+    expect(screen.queryByRole("button", { name: /what changed/ })).toBeNull();
+  });
+
+  it("keeps a ticket key in one nowrap span", () => {
+    show(finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }]));
+    expect([...document.querySelectorAll(".au-change .au-key")].map((k) => k.textContent)).toEqual(["ABC-1", "ABC-2"]);
   });
 });
 

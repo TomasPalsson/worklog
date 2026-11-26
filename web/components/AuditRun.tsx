@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { saveAuditNote } from "@/app/actions-audit";
 import type { Audit, CheckId, Finding } from "@/lib/audit_contract";
-import { type AuditDetails, FindingBlocks } from "./AuditBlocks";
+import { type AuditDetails, FindingBlocks, Keyed } from "./AuditBlocks";
 import { findingsLabel } from "./AuditList";
 import { ApplyBar, ApproveRow, type Approval, Result, useApply } from "./AuditApply";
 import { describeStep } from "./auditWords";
@@ -188,7 +188,7 @@ function FindingCard({
   const folded = f.status === "applied";
   return (
     <li className="au-finding" id={`au-f-${f.id}`} tabIndex={-1}>
-      <h3 className="au-problem">{f.title}</h3>
+      <h3 className={approval.ticked && approval.pick ? "au-problem au-problem--pick" : "au-problem"}>{f.title}</h3>
       <div className="au-finding-head">
         <span className="au-check" title={f.check}>
           {label}
@@ -208,13 +208,15 @@ function FindingCard({
           </ul>
         </>
       )}
-      {!folded && <FindingBlocks f={f} details={details} />}
+      <FindingBlocks f={f} details={details} />
       {!folded && f.steps.length > 0 && (
         <>
           <p className="au-label">Fix</p>
           <ol className="au-steps">
             {f.steps.map((s, i) => (
-              <li key={i}>{describeStep(s, f.steps, f.expect)}</li>
+              <li key={i}>
+                <Keyed text={describeStep(s, f.steps, f.expect)} />
+              </li>
             ))}
           </ol>
         </>

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { applyAudit } from "@/app/actions-audit";
 import type { ApplyItem, Audit, Finding } from "@/lib/audit_contract";
-import { doneLines } from "./auditWords";
+import { Keyed } from "./AuditBlocks";
+import { doneLines, fixLine } from "./auditWords";
 import { FlagIcon, LoggedIcon, TasksIcon } from "./icons";
 
 export type Approval = {
@@ -85,6 +86,9 @@ export function ApproveRow({ f, noted, a }: { f: Finding; noted: boolean; a: App
   );
 }
 
+const pickedOf = (f: Finding, scale: Record<number, string[]>) =>
+  f.steps.flatMap((s) => (s.kind === "scale_day" ? s.candidates.filter((k) => (scale[f.id] ?? []).includes(k)) : []));
+
 function outcomeOf(audit: Audit, sent: Set<number>) {
   const ran = audit.findings.filter((f) => sent.has(f.id));
   const n = (st: Finding["status"]) => ran.filter((f) => f.status === st).length;
@@ -121,6 +125,13 @@ export function useApply(initial: Audit) {
     !f.steps.some((s) => s.kind === "scale_day" && s.candidates.some((k) => (scale[f.id] ?? []).includes(k)));
   const ticked = applicable.filter((f) => !optedOut.has(f.id));
   const approved = ticked.filter((f) => !needsPick(f));
+  const goToPick = () => {
+    const f = ticked.find(needsPick);
+    const el = f && document.getElementById(`au-f-${f.id}`);
+    el?.focus();
+    el?.scrollIntoView?.({ block: "center" });
+  };
+  const fixOf = (f: Finding) => fixLine(f, pickedOf(f, scale));
   const skipped = (f: Finding) => outcome !== null && !outcome.sent.has(f.id);
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -133,12 +144,7 @@ export function useApply(initial: Audit) {
 
   async function apply() {
     if (applying || approved.length === 0) return;
-    const items: ApplyItem[] = approved.map((f) => ({
-      finding_id: f.id,
-      scale_tickets: f.steps.flatMap((s) =>
-        s.kind === "scale_day" ? s.candidates.filter((k) => (scale[f.id] ?? []).includes(k)) : [],
-      ),
-    }));
+    const items: ApplyItem[] = approved.map((f) => ({ finding_id: f.id, scale_tickets: pickedOf(f, scale) }));
     setApplying(true);
     setError(null);
     const r = await applyAudit(audit.id, items);
@@ -149,31 +155,41 @@ export function useApply(initial: Audit) {
     setNotes({});
     setOutcome(outcomeOf(r.data, new Set(items.map((i) => i.finding_id))));
   }
-  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, ticked, applicable, apply, error, outcome, needsPick, skipped, confirming, setConfirming };
+  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, ticked, goToPick, fixOf, applicable, apply, error, outcome, needsPick, skipped, confirming, setConfirming };
 }
 
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
+function ConfirmPanel({ a }: { a: ReturnType<typeof useApply> }) {
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => go.current?.focus(), []);
+  return (
+    <div className="au-confirm" onKeyDown={(e) => e.key === "Escape" && !a.applying && a.setConfirming(false)}>
+      <ul className="au-confirm-list" aria-label={`Apply ${a.approved.length} ${plural(a.approved.length, "fix", "fixes")}`}>
+        {a.approved.map((f) => (
+          <li key={f.id}>
+            <Keyed text={a.fixOf(f)} />
+          </li>
+        ))}
+      </ul>
+      <span className="au-apply-reason">This can’t be undone from the page.</span>
+      <button ref={go} type="button" className="action-btn primary au-apply-btn" onClick={a.apply} disabled={a.applying}>
+        {a.applying ? "Applying…" : "Confirm"}
+      </button>
+      {!a.applying && (
+        <button type="button" className="au-note-btn" onClick={() => a.setConfirming(false)}>
+          Cancel
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ApplyAction({ a }: { a: ReturnType<typeof useApply> }) {
   const reason = a.approved.length === 0 ? "Tick at least one finding" : null;
   const stuck = a.ticked.length - a.approved.length;
-  if (a.confirming || a.applying)
-    return (
-      <>
-        <span className="au-apply-reason">
-          Apply {a.approved.length} {plural(a.approved.length, "fix", "fixes")}: {a.approved.map((f) => f.title).join("; ")} — confirm
-        </span>
-        <button type="button" className="action-btn primary au-apply-btn" onClick={a.apply} disabled={a.applying}>
-          {a.applying ? "Applying…" : "Confirm"}
-        </button>
-        {!a.applying && (
-          <button type="button" className="au-note-btn" onClick={() => a.setConfirming(false)}>
-            Cancel
-          </button>
-        )}
-      </>
-    );
+  if (a.confirming || a.applying) return <ConfirmPanel a={a} />;
   return (
     <>
       <button
@@ -183,10 +199,13 @@ function ApplyAction({ a }: { a: ReturnType<typeof useApply> }) {
         disabled={a.approved.length === 0}
         title={reason ?? undefined}
       >
-        {stuck > 0
-          ? `Apply ${a.approved.length} of ${a.ticked.length} — ${stuck} ${plural(stuck, "needs", "need")} a ticket`
-          : `Apply ${a.approved.length} approved`}
+        {stuck > 0 ? `Apply ${a.approved.length} of ${a.ticked.length}` : `Apply ${a.approved.length} approved`}
       </button>
+      {stuck > 0 && (
+        <button type="button" className="au-note-btn au-need-pick" onClick={a.goToPick}>
+          {stuck} {plural(stuck, "needs", "need")} a ticket
+        </button>
+      )}
       {reason && <span className="au-apply-reason">{reason}</span>}
     </>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import type { Finding } from "@/lib/audit_contract";
 import { formatDuration, formatProjectPath, formatRange } from "@/lib/format";
 import type { Block, TicketDetail } from "@/lib/types";
@@ -15,6 +16,13 @@ export const blockIdsOf = (f: Finding): number[] => [
 
 export const proposedKeysOf = (f: Finding): string[] =>
   f.steps.flatMap((s) => (s.kind === "assign" && s.ticket?.ref === "key" ? [s.ticket.key] : []));
+
+const KEY = /([A-Z][A-Z0-9]+-\d+)/;
+
+/** Ticket keys never wrap mid-key (the hyphen is a break point). */
+export function Keyed({ text }: { text: string }): ReactNode {
+  return text.split(KEY).map((part, i) => (i % 2 ? <span key={i} className="au-key">{part}</span> : part));
+}
 
 type Change = { label: string; from: string; to: string };
 
@@ -78,7 +86,7 @@ function BlockRow({ b, f, tickets }: { b: Block; f: Finding; tickets: Record<str
         </Link>
       </p>
       <p className="au-block-line">
-        {b.jira_issue ? `${b.jira_issue}${t ? ` · ${t.summary}${t.status ? ` · ${t.status}` : ""}` : ""}` : "No ticket"}
+        {b.jira_issue ? <Keyed text={`${b.jira_issue}${t ? ` · ${t.summary}${t.status ? ` · ${t.status}` : ""}` : ""}`} /> : "No ticket"}
       </p>
       {marks.map((m) => (
         <p key={m} className="au-mark">
@@ -89,26 +97,44 @@ function BlockRow({ b, f, tickets }: { b: Block; f: Finding; tickets: Record<str
       {b.sources.length > 0 && <p className="au-block-line au-block-src">{b.sources.map((s) => `${s.source} ×${s.n}`).join(", ")}</p>}
       {changes.map((c) => (
         <p key={c.label} className="au-change">
-          {c.label}: <del>{c.from}</del> → <ins>{c.to}</ins>
+          {c.label}: <del><Keyed text={c.from} /></del> → <ins><Keyed text={c.to} /></ins>
         </p>
       ))}
     </li>
   );
 }
 
-export function FindingBlocks({ f, details }: { f: Finding; details: AuditDetails | null }) {
-  const ids = blockIdsOf(f);
-  if (ids.length === 0) return null;
-  const blocks = ids.map((id) => details?.blocks[id]);
+function BlockList({ f, details }: { f: Finding; details: AuditDetails | null }) {
+  const blocks = blockIdsOf(f).map((id) => details?.blocks[id]);
   if (!details || blocks.some((b) => !b)) return <p className="au-block-line">Block details unavailable</p>;
   return (
+    <ul className="au-blocks">
+      {(blocks as Block[]).map((b) => (
+        <BlockRow key={b.id} b={b} f={f} tickets={details.tickets} />
+      ))}
+    </ul>
+  );
+}
+
+/** An applied finding keeps its blocks as the record, folded behind a disclosure. */
+export function FindingBlocks({ f, details }: { f: Finding; details: AuditDetails | null }) {
+  const [shown, setShown] = useState(false);
+  if (blockIdsOf(f).length === 0) return null;
+  if (f.status !== "applied")
+    return (
+      <>
+        <p className="au-label">Blocks</p>
+        <BlockList f={f} details={details} />
+      </>
+    );
+  return (
     <>
-      <p className="au-label">Blocks</p>
-      <ul className="au-blocks">
-        {(blocks as Block[]).map((b) => (
-          <BlockRow key={b.id} b={b} f={f} tickets={details.tickets} />
-        ))}
-      </ul>
+      <button type="button" className="au-note-btn" aria-expanded={shown} aria-controls={`au-blocks-${f.id}`} onClick={() => setShown(!shown)}>
+        {shown ? "Hide what changed" : "Show what changed"}
+      </button>
+      <div id={`au-blocks-${f.id}`} hidden={!shown}>
+        {shown && <BlockList f={f} details={details} />}
+      </div>
     </>
   );
 }

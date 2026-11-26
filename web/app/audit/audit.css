@@ -34,7 +34,11 @@
   border-radius: var(--radius-sm);
 }
 .au-finding-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.au-problem { font-size: 16px; font-weight: 650; margin: 0; padding-left: 10px; border-left: 3px solid var(--amber); }
+.au-problem { font-size: 16px; font-weight: 650; margin: 0; padding-left: 10px; border-left: 3px solid var(--border-strong); }
+.au-problem--pick { border-left-color: var(--amber); }
+.au-key { white-space: nowrap; }
+.au-confirm { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.au-confirm-list { margin: 0; padding-left: 18px; font-size: 13px; }
 .au-finding-head { justify-content: space-between; }
 .au-check { font-size: 12px; color: var(--fg-muted); }
 .au-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--fg-muted); }
@@ -163,9 +167,10 @@
 .au-block p { margin: 0; }
 .au-block-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .au-block-head span, .au-block-src { color: var(--fg-muted); }
-.au-block-link { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; margin-left: auto; color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); text-decoration: none; transition: background-color 140ms ease-out, transform 120ms ease-out; }
+.au-block-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; margin-left: auto; color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); text-decoration: none; transition: background-color 140ms ease-out, transform 120ms ease-out; }
 @media (hover: hover) { .au-block-link:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); } }
 .au-block-link:active { transform: translateY(1px); background: var(--bg-sunk); }
 .au-mark { color: var(--amber-ink); font-weight: 600; }
 .au-change del { color: var(--fg-muted); }
 .au-change ins { text-decoration: none; background: var(--sage-bg); color: var(--sage-ink); padding: 0 4px; border-radius: 3px; }
+@media (max-width: 640px) { .au-block-link { min-height: 44px; } }
