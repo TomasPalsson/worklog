@@ -41,13 +41,10 @@ export function ticket(t: TicketRef): string {
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-/** One line for a finding's fix, worded as the Fix list is; a scale names only the picked tickets. */
-export function fixLine(f: Finding, scale: string[]): string {
+/** One sentence per step, worded as the Fix list is; a scale names only the picked tickets. */
+export function fixSteps(f: Finding, scale: string[]): string[] {
   const steps = f.steps.map((s) => (s.kind === "scale_day" ? { ...s, candidates: s.candidates.filter((k) => scale.includes(k)) } : s));
-  return steps
-    .map((s) => describeStep(s, steps, f.expect))
-    .map((t, i) => (i === 0 ? t : t[0].toLowerCase() + t.slice(1)))
-    .join(", ");
+  return steps.map((s) => describeStep(s, steps, f.expect));
 }
 
 export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerprint[] = []): string {

@@ -241,6 +241,27 @@ describe("unavailable details", () => {
     expect(document.querySelector(".au-block")).toBeNull();
   });
 
+  it("shows the old ticket from the fingerprint on an applied finding whose block already has the new one", () => {
+    const f = finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }], { status: "applied" });
+    show(f, details([block({ jira_issue: "ABC-2" })], [ticket({ key: "ABC-2", summary: "Billing" }), ticket()]));
+    fireEvent.click(screen.getByRole("button", { name: "Show what changed" }));
+    expect(change("Ticket")?.querySelector("del")?.textContent).toBe("ABC-1 Login fixes"); // catches new → new
+    expect(change("Ticket")?.querySelector("ins")?.textContent).toBe("ABC-2 Billing");
+  });
+
+  it("shows only 'now' plus the new value when the old text is not known, never a fake old", () => {
+    show(finding([{ kind: "describe", block: on(5), description: "new text" }], { status: "applied" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show what changed" }));
+    expect(change("Text")?.querySelector("del")).toBeNull();
+    expect(change("Text")?.textContent).toBe("Text: now new text");
+  });
+
+  it("takes the old length from the fingerprint on a settled finding", () => {
+    show(finding([{ kind: "split", block: on(5), first_minutes: 20 }], { status: "failed", error: "x" }), details([block({ duration_seconds: 1200 })]));
+    expect(change("Length")?.querySelector("del")?.textContent).toBe("1h"); // fingerprint 09:00–10:00, not the live 20m
+    expect(change("Length")?.querySelector("ins")?.textContent).toBe("20m + 40m");
+  });
+
   it("has no disclosure on an open finding", () => {
     show(finding([]));
     expect(screen.queryByRole("button", { name: /what changed/ })).toBeNull();

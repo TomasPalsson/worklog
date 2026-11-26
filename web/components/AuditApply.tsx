@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { applyAudit } from "@/app/actions-audit";
 import type { ApplyItem, Audit, Finding } from "@/lib/audit_contract";
 import { Keyed } from "./AuditBlocks";
-import { doneLines, fixLine } from "./auditWords";
+import { doneLines, fixSteps } from "./auditWords";
 import { FlagIcon, LoggedIcon, TasksIcon } from "./icons";
 
 export type Approval = {
@@ -74,7 +74,7 @@ export function ApproveRow({ f, noted, a }: { f: Finding; noted: boolean; a: App
                   onChange={() => a.onScale(k)}
                   aria-label={`Give extra time to ${k}`}
                 />
-                {k}
+                <Keyed text={k} />
                 {titleOf(f, k) && <span className="au-scale-title">{titleOf(f, k)}</span>}
               </label>
             ))}
@@ -101,6 +101,17 @@ function outcomeOf(audit: Audit, sent: Set<number>) {
   };
 }
 
+/** Ref for the Apply button; focus goes back to it whenever the confirm closes. */
+function useReturnFocus(confirming: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !confirming) ref.current?.focus();
+    was.current = confirming;
+  }, [confirming]);
+  return ref;
+}
+
 export function useApply(initial: Audit) {
   const [audit, setAudit] = useState(initial);
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -109,6 +120,7 @@ export function useApply(initial: Audit) {
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const applyRef = useReturnFocus(confirming);
   const [outcome, setOutcome] = useState<{ text: string; focusId: number; sent: Set<number> } | null>(null);
 
   useEffect(() => {
@@ -131,7 +143,7 @@ export function useApply(initial: Audit) {
     el?.focus();
     el?.scrollIntoView?.({ block: "center" });
   };
-  const fixOf = (f: Finding) => fixLine(f, pickedOf(f, scale));
+  const fixOf = (f: Finding) => fixSteps(f, pickedOf(f, scale));
   const skipped = (f: Finding) => outcome !== null && !outcome.sent.has(f.id);
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -155,7 +167,7 @@ export function useApply(initial: Audit) {
     setNotes({});
     setOutcome(outcomeOf(r.data, new Set(items.map((i) => i.finding_id))));
   }
-  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, ticked, goToPick, fixOf, applicable, apply, error, outcome, needsPick, skipped, confirming, setConfirming };
+  return { audit, noteOf, setNotes, optedOut, flip, scale, setScale, toggle, applying, approved, ticked, applyRef, goToPick, fixOf, applicable, apply, error, outcome, needsPick, skipped, confirming, setConfirming };
 }
 
 
@@ -169,13 +181,23 @@ function ConfirmPanel({ a }: { a: ReturnType<typeof useApply> }) {
       <ul className="au-confirm-list" aria-label={`Apply ${a.approved.length} ${plural(a.approved.length, "fix", "fixes")}`}>
         {a.approved.map((f) => (
           <li key={f.id}>
-            <Keyed text={a.fixOf(f)} />
+            {a.fixOf(f).length === 1 ? (
+              <Keyed text={a.fixOf(f)[0]} />
+            ) : (
+              <ul className="au-confirm-sub">
+                {a.fixOf(f).map((t, i) => (
+                  <li key={i}>
+                    <Keyed text={t} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
       <span className="au-apply-reason">This can’t be undone from the page.</span>
       <button ref={go} type="button" className="action-btn primary au-apply-btn" onClick={a.apply} disabled={a.applying}>
-        {a.applying ? "Applying…" : "Confirm"}
+        {a.applying ? "Applying…" : `Apply ${a.approved.length} ${plural(a.approved.length, "fix", "fixes")}`}
       </button>
       {!a.applying && (
         <button type="button" className="au-note-btn" onClick={() => a.setConfirming(false)}>
@@ -193,6 +215,7 @@ function ApplyAction({ a }: { a: ReturnType<typeof useApply> }) {
   return (
     <>
       <button
+        ref={a.applyRef}
         type="button"
         className="action-btn primary au-apply-btn"
         onClick={() => a.setConfirming(true)}

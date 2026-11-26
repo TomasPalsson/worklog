@@ -31,6 +31,7 @@ export async function loadAuditDetails(audit: Audit): Promise<AuditDetails> {
   for (const f of audit.findings) {
     for (const id of blockIdsOf(f)) if (blocks[id]?.jira_issue) keys.add(blocks[id].jira_issue as string);
     proposedKeysOf(f).forEach((k) => keys.add(k));
+    for (const e of f.expect) if (e.jira_issue) keys.add(e.jira_issue);
   }
   const tickets: AuditDetails["tickets"] = {};
   const fetched = await Promise.allSettled([...keys].map((k) => detail(k)));

@@ -165,12 +165,18 @@
 .au-blocks { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
 .au-block { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .au-block p { margin: 0; }
-.au-block-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.au-block-head span, .au-block-src { color: var(--fg-muted); }
-.au-block-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; margin-left: auto; color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); text-decoration: none; transition: background-color 140ms ease-out, transform 120ms ease-out; }
+.au-fields { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.au-field { display: grid; grid-template-columns: 64px 1fr; gap: 0 10px; align-items: baseline; }
+.au-field dt { color: var(--fg-muted); font-size: 12px; }
+.au-field dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.au-dur { margin-left: auto; font-variant-numeric: tabular-nums; text-align: right; color: var(--fg-muted); }
+.au-now { color: var(--fg-muted); font-style: italic; }
+.au-block-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); text-decoration: none; transition: background-color 140ms ease-out, transform 120ms ease-out; }
 @media (hover: hover) { .au-block-link:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); } }
 .au-block-link:active { transform: translateY(1px); background: var(--bg-sunk); }
 .au-mark { color: var(--amber-ink); font-weight: 600; }
 .au-change del { color: var(--fg-muted); }
 .au-change ins { text-decoration: none; background: var(--sage-bg); color: var(--sage-ink); padding: 0 4px; border-radius: 3px; }
 @media (max-width: 640px) { .au-block-link { min-height: 44px; } }
+.au-confirm-sub { margin: 0; padding-left: 18px; list-style: disc; }
+@media (max-width: 640px) { .au-confirm-list { max-height: 40vh; overflow-y: auto; align-self: stretch; } }

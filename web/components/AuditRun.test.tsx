@@ -519,7 +519,7 @@ describe("approve and apply", () => {
   const applyBtn = () => screen.getByRole("button", { name: /^Apply/ }) as HTMLButtonElement;
   const confirm = () => {
     fireEvent.click(applyBtn());
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Apply \d+ fix(es)?$/ }));
   };
 
   it("ticks every open finding with steps by default, and gives none to findings without steps", () => {
@@ -585,7 +585,7 @@ describe("approve and apply", () => {
     applyAudit.mockImplementation(() => new Promise<Applied>((r) => (finish = r)));
     render(<AuditRun audit={audit([withSteps(1)])} />);
     fireEvent.click(applyBtn());
-    const go = screen.getByRole("button", { name: "Confirm" });
+    const go = screen.getByRole("button", { name: /^Apply \d+ fix(es)?$/ });
     fireEvent.click(go);
     fireEvent.click(go);
     expect(applyAudit).toHaveBeenCalledTimes(1); // catches no in-flight guard
@@ -894,7 +894,7 @@ describe("approve and apply", () => {
     fireEvent.click(box(2) as HTMLInputElement);
     confirm();
     await waitFor(() => expect(document.querySelector(".au-outcome")?.textContent).toBe("1 applied · 0 failed · 0 stale"));
-    expect(screen.queryByRole("button", { name: /^(Apply|Confirm)/ })).toBeNull(); // catches a bar that stays open for a second apply
+    expect(screen.queryByRole("button", { name: /^Apply/ })).toBeNull(); // catches a bar that stays open for a second apply
     expect(screen.queryByText("Tick at least one finding")).toBeNull();
     expect(screen.queryByText("Nothing left to apply")).toBeNull();
   });
@@ -905,7 +905,8 @@ describe("approve and apply", () => {
     expect([...document.querySelectorAll(".au-confirm-list li")].map((l) => l.textContent)).toEqual([
       "Split block 4 after 30 min",
       "Split block 4 after 30 min",
-    ]);
+    ]); // a one-step finding is a plain line, no sub-list
+    expect(screen.getByRole("button", { name: "Apply 2 fixes" })).toBeTruthy();
     expect(screen.getByText("This can’t be undone from the page.")).toBeTruthy();
     expect(applyAudit).not.toHaveBeenCalled(); // catches applying on the first click
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -922,14 +923,26 @@ describe("approve and apply", () => {
   it("moves focus to Confirm when it opens, and Escape cancels without sending", () => {
     render(<AuditRun audit={audit([withSteps(1)])} />);
     fireEvent.click(applyBtn());
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Confirm" })); // catches focus left on the vanished Apply button
-    fireEvent.keyDown(screen.getByRole("button", { name: "Confirm" }), { key: "Escape" });
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Apply \d+ fix(es)?$/ })); // catches focus left on the vanished Apply button
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Apply \d+ fix(es)?$/ }), { key: "Escape" });
+    expect(screen.queryByRole("button", { name: /^Apply \d+ fix(es)?$/ })).toBeNull();
     expect(applyBtn().textContent).toBe("Apply 1 approved");
+    expect(document.activeElement).toBe(applyBtn()); // catches focus lost to <body> when the panel unmounts
     expect(applyAudit).not.toHaveBeenCalled();
   });
 
-  it("words a scale in the confirm with only the picked tickets, and joins a finding's steps on one line", () => {
+  it("returns focus to Apply after Cancel and after an apply error", async () => {
+    applyAudit.mockResolvedValue({ ok: false, error: "boom" });
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    fireEvent.click(applyBtn());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(applyBtn());
+    confirm();
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(applyBtn());
+  });
+
+  it("words a scale in the confirm with only the picked tickets, one sub-line per step", () => {
     const steps: Step[] = [
       { kind: "assign", block: { ref: "id", id: 4 }, ticket: { ref: "key", key: "A-9" } },
       { kind: "scale_day", day: "2026-11-16", candidates: ["A-1", "A-2"] },
@@ -937,9 +950,9 @@ describe("approve and apply", () => {
     render(<AuditRun audit={audit([finding({ id: 5, title: "F5", steps })])} />);
     fireEvent.click(tick("A-1"));
     fireEvent.click(applyBtn());
-    expect(document.querySelector(".au-confirm-list li")?.textContent).toBe(
-      "Move block 4 to A-9, scale Mon 16 Nov to 8 h across A-1", // A-2 not picked
-    );
+    const subs = [...document.querySelectorAll(".au-confirm-list li li")].map((l) => l.textContent);
+    expect(subs).toEqual(["Move block 4 to A-9", "Scale Mon 16 Nov to 8 h across A-1"]); // one line per step; A-2 not picked
+    expect(screen.getByRole("button", { name: "Apply 1 fix" })).toBeTruthy();
   });
 
   it("says 'need' for two findings without a ticket", () => {
