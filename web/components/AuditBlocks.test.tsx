@@ -72,85 +72,95 @@ const details = (blocks: Block[] = [block()], tickets: TicketDetail[] = [ticket(
   tickets: Object.fromEntries(tickets.map((t) => [t.key, t])),
 });
 const show = (f: Finding, d: ReturnType<typeof details> | null = details()) => render(<AuditRun audit={audit([f])} details={d} />);
-const change = (label: string) => [...document.querySelectorAll(".au-change")].find((p) => p.textContent?.startsWith(`${label}:`));
-const marks = () => [...document.querySelectorAll(".au-mark")].map((m) => m.textContent);
+const table = (name: "Before" | "After") =>
+  [...document.querySelectorAll("table")].find((t) => t.querySelector("caption")?.textContent === name) as HTMLTableElement | undefined;
+const rowsOf = (name: "Before" | "After") => [...(table(name)?.querySelectorAll("tbody tr") ?? [])].map((tr) => [...tr.querySelectorAll("td")] as HTMLElement[]);
+const [TIME, LEN, TICKET, TEXT] = [0, 1, 2, 3];
+const sr = (td: HTMLElement) => td.querySelector(".sr-only")?.textContent;
 
-describe("block row (FR-22)", () => {
-  it("shows time, length, folder, ticket with title and status, text, sources", () => {
-    show(finding([]));
-    const row = document.querySelector(".au-block") as HTMLElement;
-    const text = row.textContent as string;
-    expect(text).toContain("1h"); // length
-    expect(text).toContain("acme");
-    expect(text).toContain("ABC-1 · Login fixes · In Progress");
-    expect(text).toContain("fix login");
-    expect(text).toContain("claude_prompt ×5, git_commit ×3");
-    expect(row.querySelector("strong")?.textContent).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
+describe("Before / After table (FR-21..25)", () => {
+  it("is a real table per side: sr-only caption, column headers with scope, Time Length Ticket Text", () => {
+    show(finding([{ kind: "describe", block: on(5), description: "x" }]));
+    for (const name of ["Before", "After"] as const) {
+      expect(table(name)?.querySelector("caption")?.className).toBe("sr-only");
+      const ths = [...(table(name)?.querySelectorAll("th") ?? [])];
+      expect(ths.map((t) => t.textContent)).toEqual(["Time", "Length", "Ticket", "Text"]);
+      expect(ths.every((t) => t.getAttribute("scope") === "col")).toBe(true);
+    }
   });
 
-  it("says Not synced for null and for an empty tempo id, Synced for a real one", () => {
-    show(finding([]), details([block({ tempo_worklog_id: "" })]));
-    expect(screen.getByText("Not synced to Tempo")).toBeTruthy(); // catches treating "" as synced
-    cleanup();
-    show(finding([]), details([block({ tempo_worklog_id: null })]));
-    expect(screen.getByText("Not synced to Tempo")).toBeTruthy();
-    cleanup();
-    show(finding([]), details([block({ tempo_worklog_id: "123" })]));
-    expect(screen.getByText("Synced to Tempo")).toBeTruthy();
-  });
-
-  it("says Personal or Work", () => {
-    show(finding([]), details([block({ is_personal: true })]));
-    expect(screen.getByText("Personal")).toBeTruthy();
-    cleanup();
+  it("Before has one row per block: time, length, ticket key with its title, text", () => {
     show(finding([]));
-    expect(screen.getByText("Work")).toBeTruthy();
+    const [row] = rowsOf("Before");
+    expect(rowsOf("Before")).toHaveLength(1);
+    expect(row[TIME].textContent).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
+    expect(row[LEN].textContent).toBe("1h");
+    expect(row[TICKET].querySelector(".au-key")?.textContent).toBe("ABC-1");
+    expect(row[TICKET].querySelector(".au-tt")?.getAttribute("title")).toBe("Login fixes"); // full title kept for the truncated cell
+    expect(row[TEXT].textContent).toBe("fix login");
   });
 
   it("lists every block the finding touches, from expect and from steps", () => {
-    const f = finding([{ kind: "describe", block: on(6), description: "x" }]);
-    show(f, details([block(), block({ id: 6, description: "other" })]));
-    expect(document.querySelectorAll(".au-block")).toHaveLength(2); // catches listing only expect or only steps
+    show(finding([{ kind: "describe", block: on(6), description: "x" }]), details([block(), block({ id: 6, description: "other" })]));
+    expect(rowsOf("Before")).toHaveLength(2); // catches listing only expect or only steps
   });
 
-  it("names no ticket when the block has none, without crashing on a missing ticket fetch", () => {
-    show(finding([]), details([block({ jira_issue: null })], []));
-    expect(screen.getByText("No ticket")).toBeTruthy();
+  it("says No ticket, shows the key alone when the ticket fetch failed, keeps Icelandic as typed", () => {
+    show(finding([], { expect: [{ block_id: 5, started_at: "2026-11-02T09:00:00", ended_at: "2026-11-02T10:00:00", jira_issue: null }] }), details([block({ jira_issue: null })], []));
+    expect(rowsOf("Before")[0][TICKET].textContent).toBe("No ticket");
     cleanup();
-    show(finding([]), details([block()], []));
-    expect(screen.getByText("ABC-1")).toBeTruthy(); // key alone when the ticket fetch failed
+    show(finding([], { expect: [{ block_id: 5, started_at: "2026-11-02T09:00:00", ended_at: "2026-11-02T10:00:00", jira_issue: "ABC-1" }] }), details([block({ description: "Þýðing á vef — lagfæring" })], []));
+    expect(rowsOf("Before")[0][TICKET].textContent).toBe("ABC-1");
+    expect(rowsOf("Before")[0][TEXT].textContent).toBe("Þýðing á vef — lagfæring");
   });
 
-  it("keeps Icelandic text as typed", () => {
-    show(finding([]), details([block({ description: "Þýðing á vef — lagfæring" })]));
-    expect(screen.getByText("Þýðing á vef — lagfæring")).toBeTruthy();
-  });
-
-  it("links each block to the day view (FR-25)", () => {
+  it("links the Before time to the block in the day view (FR-25)", () => {
     show(finding([]));
     expect(screen.getByRole("link", { name: /^Open \d\d:\d\d–\d\d:\d\d in the day view$/ }).getAttribute("href")).toBe("/2026-11-02/block/5");
   });
-});
 
-describe("before → after (FR-23)", () => {
-  it("strikes the old ticket and highlights the new one, with titles", () => {
+  it("highlights a changed After cell (class, 'changed: ' prefix), strikes the matching Before cell, leaves the rest muted", () => {
     show(finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }]), details([block()], [ticket(), ticket({ key: "ABC-2", summary: "Billing" })]));
-    expect(change("Ticket")?.querySelector("del")?.textContent).toBe("ABC-1 Login fixes");
-    expect(change("Ticket")?.querySelector("ins")?.textContent).toBe("ABC-2 Billing");
+    const [after] = rowsOf("After");
+    const [before] = rowsOf("Before");
+    expect(after[TICKET].className).toBe("au-chg");
+    expect(sr(after[TICKET])).toBe("changed: "); // catches colour alone
+    expect(after[TICKET].querySelector(".au-key")?.textContent).toBe("ABC-2");
+    expect(before[TICKET].className).toBe("au-old");
+    for (const i of [TIME, LEN, TEXT]) {
+      expect(after[i].className).toBe("au-same");
+      expect(before[i].className).toBe("au-same");
+      expect(sr(after[i])).toBeUndefined(); // catches marking unchanged cells
+    }
   });
 
-  it("shows none for a removed ticket", () => {
+  it("shows No ticket in After for a removed ticket", () => {
     show(finding([{ kind: "assign", block: on(5), ticket: null }]));
-    expect(change("Ticket")?.querySelector("ins")?.textContent).toBe("none");
+    expect(rowsOf("After")[0][TICKET].textContent).toBe("changed: No ticket");
   });
 
-  it("shows both new lengths for a split", () => {
+  it("splits into two After rows: both new lengths, the second marked + and new, ticket and text unchanged", () => {
     show(finding([{ kind: "split", block: on(5), first_minutes: 20 }]));
-    expect(change("Length")?.querySelector("del")?.textContent).toBe("1h");
-    expect(change("Length")?.querySelector("ins")?.textContent).toBe("20m + 40m"); // catches showing only the first part
+    const rows = rowsOf("After");
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r[LEN].textContent)).toEqual(["changed: 20m", "changed: 40m"]);
+    expect(rows[1][TIME].querySelector(".au-plus")?.textContent).toBe("+");
+    expect(rows[1][TIME].querySelector(".sr-only")?.textContent).toBe("new row: ");
+    expect(rows[1][0].parentElement?.className).toBe("au-added");
+    expect(rows[0][TIME].querySelector(".au-plus")).toBeNull(); // catches a + on the original half
+    expect(rows[1][TICKET].className).toBe("au-same");
+    expect(rowsOf("Before")).toHaveLength(1);
+    expect(rowsOf("Before")[0][LEN].className).toBe("au-old");
   });
 
-  it("shows text, length and personal changes", () => {
+  it("applies a later step to a split half", () => {
+    show(finding([{ kind: "split", block: on(5), first_minutes: 20 }, { kind: "assign", block: { ref: "split_tail", step: 0 }, ticket: { ref: "key", key: "ABC-2" } }]));
+    const rows = rowsOf("After");
+    expect(rows[1][TICKET].className).toBe("au-chg");
+    expect(rows[0][TICKET].className).toBe("au-same"); // catches assigning to the head
+  });
+
+  it("shows new text, new length and a Personal tag", () => {
     show(
       finding([
         { kind: "describe", block: on(5), description: "Lagfæring á innskráningu" },
@@ -158,28 +168,68 @@ describe("before → after (FR-23)", () => {
         { kind: "personal", block: on(5), is_personal: true },
       ]),
     );
-    expect(change("Text")?.querySelector("del")?.textContent).toBe("fix login");
-    expect(change("Text")?.querySelector("ins")?.textContent).toBe("Lagfæring á innskráningu");
-    expect(change("Length")?.querySelector("ins")?.textContent).toBe("1h 30m");
-    expect(change("Personal")?.textContent).toContain("no");
+    const [after] = rowsOf("After");
+    expect(after[TEXT].textContent).toBe("changed: Lagfæring á innskráningu");
+    expect(after[LEN].textContent).toBe("changed: 1h 30m");
+    expect(after[TICKET].querySelector(".au-tag")?.textContent).toBe("Personal");
+    expect(after[TICKET].className).toBe("au-chg");
+    expect(rowsOf("Before")[0][TEXT].className).toBe("au-old");
+    expect(rowsOf("Before")[0][TICKET].querySelector(".au-tag")).toBeNull();
   });
 
-  it("chains steps on one field: old value from the block, new value from the last step", () => {
-    show(
-      finding([
-        { kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } },
-        { kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-3" } },
-      ]),
-    );
-    expect(document.querySelectorAll(".au-change")).toHaveLength(1);
-    expect(change("Ticket")?.querySelector("del")?.textContent).toBe("ABC-1 Login fixes"); // catches taking the first step's value as old
-    expect(change("Ticket")?.querySelector("ins")?.textContent).toBe("ABC-3");
+  it("chains two assigns: Before keeps the recorded ticket, After the last one", () => {
+    show(finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }, { kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-3" } }]));
+    expect(rowsOf("After")).toHaveLength(1);
+    expect(rowsOf("After")[0][TICKET].querySelector(".au-key")?.textContent).toBe("ABC-3");
+    expect(rowsOf("Before")[0][TICKET].querySelector(".au-key")?.textContent).toBe("ABC-1");
   });
 
-  it("shows nothing for a block the steps do not touch", () => {
+  it("marks nothing on a block the steps do not touch", () => {
     show(finding([{ kind: "describe", block: on(6), description: "x" }]), details([block(), block({ id: 6 })]));
-    expect(document.querySelectorAll(".au-change")).toHaveLength(1); // only block 6's
-    expect(document.querySelectorAll(".au-block")[0].querySelector(".au-change")).toBeNull();
+    expect(rowsOf("After")).toHaveLength(2);
+    expect([...rowsOf("After")[0]].every((td) => td.className === "au-same")).toBe(true);
+    expect(rowsOf("After")[1][TEXT].className).toBe("au-chg");
+  });
+
+  it("has only a Before table for a finding with no fix", () => {
+    show(finding([]));
+    expect(table("After")).toBeUndefined();
+  });
+
+  it("applied uses the same table: no disclosure button, old ticket from the fingerprint, new one marked", () => {
+    const f = finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }], { status: "applied" });
+    show(f, details([block({ jira_issue: "ABC-2" })], [ticket({ key: "ABC-2", summary: "Billing" }), ticket()]));
+    expect(screen.queryByRole("button", { name: /what changed/ })).toBeNull();
+    expect(rowsOf("Before")[0][TICKET].querySelector(".au-key")?.textContent).toBe("ABC-1"); // catches new → new
+    expect(rowsOf("Before")[0][TICKET].className).toBe("au-old");
+    expect(rowsOf("After")[0][TICKET].textContent).toContain("ABC-2");
+    expect(rowsOf("After")[0][TICKET].className).toBe("au-chg");
+  });
+
+  it("never invents an old text: unknown shows a dash in Before", () => {
+    show(finding([{ kind: "describe", block: on(5), description: "new text" }], { status: "applied" }));
+    expect(rowsOf("Before")[0][TEXT].textContent).toBe("—");
+    expect(rowsOf("After")[0][TEXT].textContent).toBe("changed: new text");
+  });
+
+  it("takes the old length from the fingerprint on a failed finding, and keeps the error line", () => {
+    show(finding([{ kind: "split", block: on(5), first_minutes: 20 }], { status: "failed", error: "Jira said no" }), details([block({ duration_seconds: 1200 })]));
+    expect(rowsOf("Before")[0][LEN].textContent).toBe("1h"); // fingerprint 09:00–10:00, not the live 20m
+    expect(screen.getByText("Jira said no")).toBeTruthy();
+  });
+
+  it("lists the picked scale tickets as + extra rows, and no Before table without blocks", () => {
+    const scale: Step = { kind: "scale_day", day: "2026-11-02", candidates: ["A-1", "A-2"] };
+    render(<AuditRun audit={audit([finding([scale], { expect: [] })])} details={details([], [])} />);
+    expect(table("After")).toBeUndefined(); // nothing picked yet
+    fireEvent.click(screen.getByRole("checkbox", { name: "Give extra time to A-2" }));
+    expect(rowsOf("After").map((r) => r[TICKET].textContent?.replace("changed: ", "") + "|" + r[LEN].textContent)).toEqual(["A-2|changed: + extra"]);
+    expect(table("Before")).toBeUndefined();
+  });
+
+  it("keeps a ticket key in one nowrap span", () => {
+    show(finding([]));
+    expect(rowsOf("Before")[0][TICKET].querySelectorAll(".au-key")).toHaveLength(1);
   });
 });
 
@@ -207,69 +257,54 @@ describe("marks (FR-24)", () => {
   it("marks nothing without a ticket", () => {
     expect(marksFor(b, undefined, "2026-11-02")).toEqual([]);
   });
-
-  it("renders the marks on the block row", () => {
-    show(finding([]), details([block()], [ticket({ summary: "Billing export", status_category: "done", updated: "2026-10-01T00:00:00Z" })]));
-    expect(marks()).toEqual(["Ticket was Done before this day", "Ticket title shares no word with the block text or folder"]);
-  });
 });
 
-describe("unavailable details", () => {
-  it("says so when no details were fetched, and when a block is missing", () => {
+describe("Why disclosure and unavailable details", () => {
+  it("is a native details, closed by default, holding evidence, folder, sources, Tempo state and type", () => {
+    show(finding([], { evidence: ["ABC-1: fix"] }), details([block({ tempo_worklog_id: "" })]));
+    const why = document.querySelector("details.au-why") as HTMLDetailsElement;
+    expect(why.open).toBe(false);
+    expect(why.querySelector("summary")?.textContent).toBe("Why");
+    expect(screen.getByText("ABC-1: fix")).toBeTruthy();
+    expect(screen.getByText("acme")).toBeTruthy();
+    expect(screen.getByText("claude_prompt ×5, git_commit ×3")).toBeTruthy();
+    expect(screen.getByText("Not synced to Tempo")).toBeTruthy(); // catches treating "" as synced
+    expect(screen.getByText("Work")).toBeTruthy();
+  });
+
+  it("says Synced, Personal for those blocks, and Not synced for null", () => {
+    show(finding([]), details([block({ tempo_worklog_id: "123", is_personal: true })]));
+    expect(screen.getByText("Synced to Tempo")).toBeTruthy();
+    expect(document.querySelector(".au-facts")?.textContent).toContain("Personal");
+    expect(screen.getAllByText("Personal")).toHaveLength(2); // the Why line and the tag on the recorded row
+    cleanup();
+    show(finding([]), details([block({ tempo_worklog_id: null })]));
+    expect(screen.getByText("Not synced to Tempo")).toBeTruthy();
+  });
+
+  it("shows the marks as tags in the Before ticket cell and as sentences in Why", () => {
+    show(finding([]), details([block()], [ticket({ summary: "Billing export", status_category: "done", updated: "2026-10-01T00:00:00Z" })]));
+    expect([...rowsOf("Before")[0][TICKET].querySelectorAll(".au-tag")].map((t) => t.textContent)).toEqual(["Done before", "No shared word"]);
+    expect([...document.querySelectorAll(".au-why .au-mark")].map((m) => m.textContent)).toEqual(["Ticket was Done before this day", "Ticket title shares no word with the block text or folder"]);
+  });
+
+  it("keeps the fingerprint rows but says Block details unavailable when nothing was fetched", () => {
     show(finding([]), null);
     expect(screen.getByText("Block details unavailable")).toBeTruthy();
-    cleanup();
-    show(finding([]), details([]));
-    expect(screen.getByText("Block details unavailable")).toBeTruthy(); // catches rendering the rows that exist and hiding the gap
+    expect(rowsOf("Before")[0][TEXT].textContent).toBe("—");
   });
 
-  it("shows no block section for a finding that touches no block", () => {
-    show(finding([{ kind: "scale_day", day: "2026-11-02", candidates: ["A-1"] }], { expect: [] }));
+  it("shows no rows, only the unavailable line, when there is neither fingerprint nor block", () => {
+    show(finding([{ kind: "describe", block: on(6), description: "x" }], { expect: [] }), details([]));
+    expect(screen.getByText("Block details unavailable")).toBeTruthy();
+    expect(table("Before")).toBeUndefined();
+  });
+
+  it("shows nothing about blocks for a finding that touches none", () => {
+    show(finding([], { expect: [] }));
     expect(screen.queryByText("Block details unavailable")).toBeNull();
-    expect(document.querySelector(".au-blocks")).toBeNull();
-  });
-
-  it("keeps an applied finding's blocks behind a Show what changed disclosure", () => {
-    show(finding([{ kind: "describe", block: on(5), description: "new" }], { status: "applied" }));
-    const btn = screen.getByRole("button", { name: "Show what changed" });
-    expect(btn.getAttribute("aria-expanded")).toBe("false");
-    expect(document.querySelector(".au-block")).toBeNull(); // collapsed by default
-    fireEvent.click(btn);
-    expect(btn.getAttribute("aria-expanded")).toBe("true");
-    expect(change("Text")?.querySelector("ins")?.textContent).toBe("new"); // old → new kept as the record
-    fireEvent.click(btn);
-    expect(document.querySelector(".au-block")).toBeNull();
-  });
-
-  it("shows the old ticket from the fingerprint on an applied finding whose block already has the new one", () => {
-    const f = finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }], { status: "applied" });
-    show(f, details([block({ jira_issue: "ABC-2" })], [ticket({ key: "ABC-2", summary: "Billing" }), ticket()]));
-    fireEvent.click(screen.getByRole("button", { name: "Show what changed" }));
-    expect(change("Ticket")?.querySelector("del")?.textContent).toBe("ABC-1 Login fixes"); // catches new → new
-    expect(change("Ticket")?.querySelector("ins")?.textContent).toBe("ABC-2 Billing");
-  });
-
-  it("shows only 'now' plus the new value when the old text is not known, never a fake old", () => {
-    show(finding([{ kind: "describe", block: on(5), description: "new text" }], { status: "applied" }));
-    fireEvent.click(screen.getByRole("button", { name: "Show what changed" }));
-    expect(change("Text")?.querySelector("del")).toBeNull();
-    expect(change("Text")?.textContent).toBe("Text: now new text");
-  });
-
-  it("takes the old length from the fingerprint on a settled finding", () => {
-    show(finding([{ kind: "split", block: on(5), first_minutes: 20 }], { status: "failed", error: "x" }), details([block({ duration_seconds: 1200 })]));
-    expect(change("Length")?.querySelector("del")?.textContent).toBe("1h"); // fingerprint 09:00–10:00, not the live 20m
-    expect(change("Length")?.querySelector("ins")?.textContent).toBe("20m + 40m");
-  });
-
-  it("has no disclosure on an open finding", () => {
-    show(finding([]));
-    expect(screen.queryByRole("button", { name: /what changed/ })).toBeNull();
-  });
-
-  it("keeps a ticket key in one nowrap span", () => {
-    show(finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }]));
-    expect([...document.querySelectorAll(".au-change .au-key")].map((k) => k.textContent)).toEqual(["ABC-1", "ABC-2"]);
+    expect(document.querySelector("table")).toBeNull();
+    expect(document.querySelector("details.au-why")).toBeNull(); // no evidence, no blocks
   });
 });
 
@@ -286,7 +321,8 @@ describe("audit page fetches", () => {
     callImpl.mockImplementationOnce(async () => ticket({ key: "ABC-2", summary: "Billing" }));
     await page();
     expect(paths()).toEqual(["/audit/runs/7", "/days/2026-11-02", "/tickets/ABC-1/detail", "/tickets/ABC-2/detail"]); // catches a fetch per finding
-    expect(document.querySelectorAll(".au-block")).toHaveLength(2);
+    expect(rowsOf("Before")).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: /in the day view/ })).toHaveLength(2); // one per finding, none per fetch
   });
 
   it("hands the client only the ticket fields the UI uses, never the Jira description", async () => {
@@ -315,7 +351,7 @@ describe("audit page fetches", () => {
       throw new realDaemon.DaemonError("jira down", 502);
     });
     await page();
-    expect(document.querySelectorAll(".au-block")).toHaveLength(1);
+    expect(rowsOf("Before")).toHaveLength(1);
     expect(screen.queryByText("Block details unavailable")).toBeNull();
   });
 });

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { applyAudit } from "@/app/actions-audit";
 import type { ApplyItem, Audit, Finding } from "@/lib/audit_contract";
 import { Keyed } from "./AuditBlocks";
-import { doneLines, fixSteps } from "./auditWords";
-import { FlagIcon, LoggedIcon, TasksIcon } from "./icons";
+import { fixSteps } from "./auditWords";
+import { FlagIcon, TasksIcon } from "./icons";
 
 export type Approval = {
   ticked: boolean;
@@ -13,21 +13,6 @@ export type Approval = {
   pick: boolean;
   skipped: boolean;
 };
-
-export function Result({ f, scale }: { f: Finding; scale: string[] }) {
-  const lines = doneLines(f, scale);
-  if (lines.length === 0) return null;
-  return (
-    <ul className={f.status === "applied" ? "au-result" : "au-result au-result--kept"} aria-label={f.status === "applied" ? "Done" : "Done before it stopped"}>
-      {lines.map((l, i) => (
-        <li key={i}>
-          {f.status === "applied" && <LoggedIcon size={14} />}
-          {l}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Ticket title from the finding's own evidence ("KEY: title"), when it carries one. */
 const titleOf = (f: Finding, key: string) =>

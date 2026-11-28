@@ -1,11 +1,9 @@
-"use client";
-
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Finding } from "@/lib/audit_contract";
-import { formatDuration, formatProjectPath, formatRange } from "@/lib/format";
-import { type AuditDetails, blockIdsOf, marksFor, type TicketBrief } from "@/lib/auditDetails";
-import type { Block } from "@/lib/types";
+import { type AuditDetails, blockIdsOf } from "@/lib/auditDetails";
+import { type Cells, type TRow, tableFor } from "@/lib/auditTable";
+import { formatProjectPath } from "@/lib/format";
 
 const KEY = /([A-Z][A-Z0-9]+-\d+)/;
 
@@ -14,137 +12,157 @@ export function Keyed({ text }: { text: string }): ReactNode {
   return text.split(KEY).map((part, i) => (i % 2 ? <span key={i} className="au-key">{part}</span> : part));
 }
 
-type Change = { label: string; from: string | undefined; to: string };
+const COLUMNS = ["Time", "Length", "Ticket", "Text"] as const;
+const SHORT_MARK = (m: string) => (m.includes("Done") ? "Done before" : "No shared word");
 
-/** What the block was when the audit ran: the live block while the finding is open, else the fingerprint (the live block already has the fix). Unknown fields are undefined. */
-function oldFields(b: Block, f: Finding) {
-  if (f.status === "open") return { ticket: b.jira_issue, seconds: b.duration_seconds as number | undefined, text: b.description ?? "none", personal: b.is_personal ? "yes" : "no" };
-  const fp = f.expect.find((e) => e.block_id === b.id);
-  const seconds = fp ? (new Date(fp.ended_at).getTime() - new Date(fp.started_at).getTime()) / 1000 : undefined;
-  return { ticket: fp?.jira_issue, seconds, text: undefined, personal: undefined, known: Boolean(fp) };
+type Side = "before" | "after";
+
+function cellClass(side: Side, changed: boolean) {
+  return changed ? (side === "after" ? "au-chg" : "au-old") : "au-same";
 }
 
-/** Fields the finding's steps change on one block, in step order; a later step on the same field replaces the new value. */
-function changesFor(b: Block, f: Finding, tickets: Record<string, TicketBrief>): Change[] {
-  const out = new Map<string, Change>();
-  const set = (label: string, from: string | undefined, to: string) => out.set(label, { label, from: out.has(label) ? out.get(label)?.from : from, to });
-  const named = (key: string) => (tickets[key] ? `${key} ${tickets[key].summary}` : key);
-  const old = oldFields(b, f);
-  const oldTicket = "known" in old && !old.known ? undefined : old.ticket ? named(old.ticket) : "none";
-  const len = old.seconds === undefined ? undefined : formatDuration(old.seconds);
-  for (const s of f.steps) {
-    if (!("block" in s) || s.block.ref !== "id" || s.block.id !== b.id) continue;
-    switch (s.kind) {
-      case "assign":
-        set("Ticket", oldTicket, !s.ticket ? "none" : s.ticket.ref === "key" ? named(s.ticket.key) : "the new ticket");
-        break;
-      case "describe":
-        set("Text", old.text, s.description);
-        break;
-      case "duration":
-        set("Length", len, formatDuration(s.minutes * 60));
-        break;
-      case "split": {
-        const rest = old.seconds === undefined ? "the rest" : formatDuration(old.seconds - s.first_minutes * 60);
-        set("Length", len, `${formatDuration(s.first_minutes * 60)} + ${rest}`);
-        break;
-      }
-      case "personal":
-        set("Personal", old.personal, s.is_personal ? "yes" : "no");
-        break;
-    }
-  }
-  return [...out.values()];
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function TicketCell({ r, side, tickets }: { r: TRow; side: Side; tickets: AuditDetails["tickets"] }) {
+  const title = r.ticket ? tickets[r.ticket]?.summary : undefined;
   return (
-    <div className="au-field">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
+    <>
+      {r.ticket ? (
+        <>
+          <span className="au-key">{r.ticket}</span>
+          {title && (
+            <>
+              {" "}
+              <span className="au-tt" title={title}>{title}</span>
+            </>
+          )}
+        </>
+      ) : (
+        "No ticket"
+      )}
+      {r.personal && <span className="au-tag">Personal</span>}
+      {side === "before" &&
+        r.marks.map((m) => (
+          <span key={m} className="au-tag au-tag--warn" title={m}>
+            {SHORT_MARK(m)}
+          </span>
+        ))}
+    </>
   );
 }
 
-function BlockRow({ b, f, tickets }: { b: Block; f: Finding; tickets: Record<string, TicketBrief> }) {
-  const t = b.jira_issue ? tickets[b.jira_issue] : undefined;
-  const oldKey = f.status === "open" ? b.jira_issue : f.expect.find((e) => e.block_id === b.id)?.jira_issue;
-  const marks = marksFor(b, oldKey ? tickets[oldKey] : undefined, f.day);
-  const changes = changesFor(b, f, tickets);
-  const folder = b.project ?? (b.project_path ? formatProjectPath(b.project_path) : "No folder");
-  const range = formatRange(b.started_at, b.ended_at);
+function Row({ r, side, day, tickets }: { r: TRow; side: Side; day: string; tickets: AuditDetails["tickets"] }) {
+  const c = (k: keyof Cells) => ({ className: cellClass(side, r.changed[k]) });
+  const flag = (k: keyof Cells) => side === "after" && r.changed[k] && <span className="sr-only">changed: </span>;
   return (
-    <li className="au-block">
-      <dl className="au-fields">
-        <Field label="Time">
-          <strong>{range}</strong>
-          <span className="au-dur">{formatDuration(b.duration_seconds)}</span>
-          <Link className="au-block-link" href={`/${f.day}/block/${b.id}`} aria-label={`Open ${range} in the day view`}>
-            Open day
+    <tr className={r.added ? "au-added" : undefined}>
+      <td data-label="Time" {...c("time")}>
+        {r.added && (
+          <>
+            <span className="au-plus" aria-hidden="true">+</span>
+            <span className="sr-only">new row: </span>
+          </>
+        )}
+        {flag("time")}
+        {side === "before" && r.blockId !== null ? (
+          <Link className="au-block-link" href={`/${day}/block/${r.blockId}`} aria-label={`Open ${r.time} in the day view`}>
+            {r.time}
           </Link>
-        </Field>
-        <Field label="Folder">{folder}</Field>
-        <Field label="Ticket">
-          {b.jira_issue ? <Keyed text={`${b.jira_issue}${t ? ` · ${t.summary}${t.status ? ` · ${t.status}` : ""}` : ""}`} /> : "No ticket"}
-        </Field>
-        <Field label="Text">{b.description || "No text"}</Field>
-        {b.sources.length > 0 && <Field label="From">{b.sources.map((s) => `${s.source} ×${s.n}`).join(", ")}</Field>}
-        <Field label="Tempo">{b.tempo_worklog_id ? "Synced to Tempo" : "Not synced to Tempo"}</Field>
-        <Field label="Type">{b.is_personal ? "Personal" : "Work"}</Field>
-      </dl>
+        ) : (
+          r.time
+        )}
+      </td>
+      <td data-label="Length" {...c("length")}>
+        {flag("length")}
+        {r.length}
+      </td>
+      <td data-label="Ticket" {...c("ticket")}>
+        {flag("ticket")}
+        <TicketCell r={r} side={side} tickets={tickets} />
+      </td>
+      <td data-label="Text" {...c("text")}>
+        {flag("text")}
+        {r.text ? <span className="au-tt" title={r.text}>{r.text}</span> : "—"}
+      </td>
+    </tr>
+  );
+}
+
+function Table({ side, rows, day, tickets }: { side: Side; rows: TRow[]; day: string; tickets: AuditDetails["tickets"] }) {
+  const name = side === "before" ? "Before" : "After";
+  return (
+    <>
+      <p className="au-label" aria-hidden="true">
+        {name}
+      </p>
+      <table className={`au-tbl au-tbl--${side}`}>
+        <caption className="sr-only">{name}</caption>
+        <thead>
+          <tr>
+            {COLUMNS.map((h) => (
+              <th key={h} scope="col" className={`au-c-${h.toLowerCase()}`}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <Row key={i} r={r} side={side} day={day} tickets={tickets} />
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** One Before / After table for the finding; the same table before applying and as the record after. */
+export function FindingTable({ f, details, scale }: { f: Finding; details: AuditDetails | null; scale: string[] }) {
+  const { before, after, missing } = tableFor(f, details, scale);
+  const tickets = details?.tickets ?? {};
+  const fix = f.steps.length > 0;
+  return (
+    <>
+      {before.length > 0 && <Table side="before" rows={before} day={f.day} tickets={tickets} />}
+      {fix && after.length > 0 && <Table side="after" rows={after} day={f.day} tickets={tickets} />}
+      {missing && <p className="au-block-line">Block details unavailable</p>}
+    </>
+  );
+}
+
+/** Evidence and what the table leaves out (folder, sources, Tempo state, marks) behind one disclosure. */
+export function FindingWhy({ f, details }: { f: Finding; details: AuditDetails | null }) {
+  const blocks = blockIdsOf(f).flatMap((id) => (details?.blocks[id] ? [details.blocks[id]] : []));
+  const marks = tableFor(f, details).before.flatMap((r) => r.marks);
+  if (f.evidence.length === 0 && blocks.length === 0) return null;
+  return (
+    <details className="au-why">
+      <summary>Why</summary>
+      {f.evidence.length > 0 && (
+        <>
+          <p className="au-label">Evidence</p>
+          <ul className="au-evidence">
+            {f.evidence.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {marks.map((m) => (
         <p key={m} className="au-mark">
           {m}
         </p>
       ))}
-      {changes.map((c) => (
-        <p key={c.label} className="au-change">
-          {c.label}:{" "}
-          {c.from === undefined ? (
-            <span className="au-now">now</span>
-          ) : (
-            <>
-              <del><Keyed text={c.from} /></del> →
-            </>
-          )}{" "}
-          <ins><Keyed text={c.to} /></ins>
-        </p>
-      ))}
-    </li>
-  );
-}
-
-function BlockList({ f, details }: { f: Finding; details: AuditDetails | null }) {
-  const blocks = blockIdsOf(f).map((id) => details?.blocks[id]);
-  if (!details || blocks.some((b) => !b)) return <p className="au-block-line">Block details unavailable</p>;
-  return (
-    <ul className="au-blocks">
-      {(blocks as Block[]).map((b) => (
-        <BlockRow key={b.id} b={b} f={f} tickets={details.tickets} />
-      ))}
-    </ul>
-  );
-}
-
-/** An applied finding keeps its blocks as the record, folded behind a disclosure. */
-export function FindingBlocks({ f, details }: { f: Finding; details: AuditDetails | null }) {
-  const [shown, setShown] = useState(false);
-  if (blockIdsOf(f).length === 0) return null;
-  if (f.status !== "applied")
-    return (
-      <>
-        <p className="au-label">Blocks</p>
-        <BlockList f={f} details={details} />
-      </>
-    );
-  return (
-    <>
-      <button type="button" className="au-note-btn" aria-expanded={shown} aria-controls={`au-blocks-${f.id}`} onClick={() => setShown(!shown)}>
-        {shown ? "Hide what changed" : "Show what changed"}
-      </button>
-      <div id={`au-blocks-${f.id}`} hidden={!shown}>
-        {shown && <BlockList f={f} details={details} />}
-      </div>
-    </>
+      {blocks.length > 0 && (
+        <ul className="au-facts">
+          {blocks.map((b) => (
+            <li key={b.id}>
+              <span>{b.project ?? (b.project_path ? formatProjectPath(b.project_path) : "No folder")}</span>
+              {b.sources.length > 0 && <span>{b.sources.map((s) => `${s.source} ×${s.n}`).join(", ")}</span>}
+              <span>{b.tempo_worklog_id ? "Synced to Tempo" : "Not synced to Tempo"}</span>
+              <span>{b.is_personal ? "Personal" : "Work"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }

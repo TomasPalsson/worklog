@@ -131,7 +131,7 @@ describe("AuditRun", () => {
     expect(titles).toEqual(["Earlier", "Later", "Same day"]);
   });
 
-  it("shows check, evidence, steps in words and the status chip", () => {
+  it("shows check, evidence and the status chip", () => {
     render(
       <AuditRun
         audit={audit([
@@ -146,7 +146,7 @@ describe("AuditRun", () => {
     );
     expect(screen.getByText("Odd text").getAttribute("title")).toBe("weird_text");
     expect(screen.getByText("Lagaði þýðingu á æfingu")).toBeTruthy();
-    expect(screen.getByText("Split block 4 after 30 min")).toBeTruthy();
+    expect(screen.queryByText("Split block 4 after 30 min")).toBeNull(); // step sentences live only in the confirm list
     expect(screen.getByText("Stale").className).toContain("au-chip--stale");
   });
 
@@ -294,7 +294,7 @@ describe("note save state", () => {
 });
 
 describe("labels and groups", () => {
-  it("labels Evidence and Fix groups, and counts findings per day with the singular", () => {
+  it("labels Evidence inside the Why disclosure, has no Fix list, and counts findings per day with the singular", () => {
     render(
       <AuditRun
         audit={audit([
@@ -305,7 +305,8 @@ describe("labels and groups", () => {
       />,
     );
     expect(screen.getAllByText("Evidence", { selector: "p" })).toHaveLength(3);
-    expect(screen.getByText("Fix", { selector: "p" })).toBeTruthy();
+    expect(screen.queryByText("Fix", { selector: "p" })).toBeNull();
+    expect(document.querySelectorAll("details.au-why > summary")).toHaveLength(3);
     expect(screen.getByText("1 finding")).toBeTruthy();
     expect(screen.getByText("2 findings")).toBeTruthy();
   });
@@ -557,7 +558,8 @@ describe("approve and apply", () => {
     const area2 = screen.getByLabelText("Note");
     fireEvent.change(area2, { target: { value: "bíða" } });
     fireEvent.blur(area2);
-    await waitFor(() => expect(box(2)).toBeNull());
+    await screen.findByText("Has a note — handled in chat");
+    expect(box(2)).toBeNull();
   });
 
   it("sends only the ticked findings (opt-out), by id", async () => {
@@ -662,7 +664,7 @@ describe("approve and apply", () => {
     expect(applyAudit).toHaveBeenCalledWith(7, [{ finding_id: 1, scale_tickets: [] }]);
   });
 
-  it("shows the audit the daemon returns: applied results, failed error, stale", async () => {
+  it("shows the audit the daemon returns: applied, failed error, stale", async () => {
     const result = { done: [], created_keys: ["GENAI-2301"], new_block_ids: [88, 89] };
     applyAudit.mockResolvedValue({
       ok: true,
@@ -679,20 +681,7 @@ describe("approve and apply", () => {
     expect(screen.getByText("Stale").className).toContain("au-chip--stale");
     expect(screen.getByText("Jira said no")).toBeTruthy();
     expect(screen.getByText(/Changed since the audit — ask in chat\./)).toBeTruthy();
-    expect(document.querySelector(".au-result")?.textContent).toContain("New blocks 88, 89");
-    expect(document.querySelector(".au-result")?.textContent).toContain("Created GENAI-2301");
     for (const id of [1, 2, 3]) expect(box(id)).toBeNull();
-  });
-
-  it("shows no result line for an applied finding that produced nothing new", async () => {
-    applyAudit.mockResolvedValue({
-      ok: true,
-      data: audit([withSteps(1, { status: "applied", result: { done: [], created_keys: [], new_block_ids: [] } })]),
-    });
-    render(<AuditRun audit={audit([withSteps(1)])} />);
-    confirm();
-    await screen.findByText("Applied");
-    expect(document.querySelector(".au-result")).toBeNull();
   });
 
   it("shows the apply error and keeps the page as it was (catches swallowed error)", async () => {
@@ -733,92 +722,9 @@ describe("approve and apply", () => {
     await act(async () => finish({ ok: true, data: audit([withSteps(1, { status: "applied" })]) }));
   });
 
-  it("puts an icon on the handled line and on the applied result", async () => {
+  it("puts an icon on the handled line", () => {
     render(<AuditRun audit={audit([withSteps(1, { note: "x" })])} />);
     expect(document.querySelector(".au-handled svg")).toBeTruthy();
-    cleanup();
-    render(
-      <AuditRun
-        audit={audit([withSteps(1, { status: "applied", result: { done: [], created_keys: ["A-9"], new_block_ids: [] } })])}
-      />,
-    );
-    expect(document.querySelector(".au-result svg")).toBeTruthy();
-  });
-
-  const at = (h: number, m: number) => new Date(2026, 10, 2, h, m).toISOString();
-  const fpOf = (id: number, a: [number, number], b: [number, number]) => ({
-    block_id: id,
-    started_at: at(...a),
-    ended_at: at(...b),
-    jira_issue: null,
-  });
-  const lines = () => [...document.querySelectorAll(".au-result li")].map((l) => l.textContent);
-  const applied = (steps: Step[], expectFp: ReturnType<typeof fpOf>[], result: Partial<Finding["result"] & object>) =>
-    withSteps(1, {
-      status: "applied",
-      steps,
-      expect: expectFp,
-      result: { done: steps.map(() => "raw"), created_keys: [], new_block_ids: [], ...result },
-    });
-
-  it("words a move from the step and the block time, not the daemon text", () => {
-    const steps: Step[] = [{ kind: "assign", block: { ref: "id", id: 1 }, ticket: { ref: "key", key: "GENAI-2265" } }];
-    render(<AuditRun audit={audit([applied(steps, [fpOf(1, [9, 0], [11, 0])], {})])} />);
-    expect(lines()).toEqual(["Moved 09:00–11:00 to GENAI-2265"]);
-  });
-
-  it("words a split with both halves and does not repeat the new block", () => {
-    const steps: Step[] = [{ kind: "split", block: { ref: "id", id: 2 }, first_minutes: 60 }];
-    render(<AuditRun audit={audit([applied(steps, [fpOf(2, [11, 0], [13, 0])], { new_block_ids: [9] })])} />);
-    expect(lines()).toEqual(["Split 11:00–13:00 into 11:00–12:00 and 12:00–13:00"]); // catches a duplicate "New block 9"
-  });
-
-  it("still lists new blocks when no split step explains them", () => {
-    const steps: Step[] = [{ kind: "assign", block: { ref: "id", id: 1 }, ticket: null }];
-    render(<AuditRun audit={audit([applied(steps, [fpOf(1, [9, 0], [10, 0])], { new_block_ids: [9, 10] })])} />);
-    expect(lines()).toEqual(["Took 09:00–10:00 off its ticket", "New blocks 9, 10"]);
-  });
-
-  it("words a created ticket from created_keys, once", () => {
-    const steps: Step[] = [{ kind: "create_ticket", summary: "S", description: "", account_id: "5" }];
-    render(<AuditRun audit={audit([applied(steps, [], { created_keys: ["GENAI-2301"] })])} />);
-    expect(lines()).toEqual(["Created GENAI-2301"]);
-  });
-
-  it("falls back to the daemon text when a step can't be worded", () => {
-    const steps: Step[] = [{ kind: "scale_day", day: "2026-11-19", candidates: ["A-1"] }];
-    render(<AuditRun audit={audit([applied(steps, [], { done: ["scaled something"] })])} />);
-    expect(lines()).toEqual(["scaled something"]); // no ticks known on a fresh page load
-  });
-
-  const scaleApplied = async (ticks: string[], candidates: string[]) => {
-    const steps: Step[] = [{ kind: "scale_day", day: "2026-11-19", candidates }];
-    applyAudit.mockResolvedValue({ ok: true, data: audit([applied(steps, [], {})]) });
-    render(<AuditRun audit={audit([finding({ id: 1, title: "F1", steps })])} />);
-    for (const k of ticks) fireEvent.click(tick(k));
-    confirm();
-    await screen.findByText("Applied");
-  };
-
-  it("words a scale with the ticked tickets: two joined with and", async () => {
-    await scaleApplied(["GENAI-2205", "GENAI-2253"], ["GENAI-2205", "GENAI-2253", "GENAI-9"]);
-    expect(lines()).toEqual(["Scaled Thu 19 Nov to 8 h across GENAI-2205 and GENAI-2253"]);
-  });
-
-  it("words a scale with one ticket and with three", async () => {
-    await scaleApplied(["A-1"], ["A-1", "A-2"]);
-    expect(lines()).toEqual(["Scaled Thu 19 Nov to 8 h across A-1"]);
-    cleanup();
-    await scaleApplied(["A-1", "A-2", "A-3"], ["A-1", "A-2", "A-3"]);
-    expect(lines()).toEqual(["Scaled Thu 19 Nov to 8 h across A-1, A-2 and A-3"]);
-  });
-
-  it("keeps the done lines of a failed finding next to its error", () => {
-    const steps: Step[] = [{ kind: "assign", block: { ref: "id", id: 1 }, ticket: { ref: "key", key: "A-1" } }];
-    const f = applied(steps, [fpOf(1, [9, 0], [10, 0])], {});
-    render(<AuditRun audit={audit([{ ...f, status: "failed", error: "Jira said no" }])} />);
-    expect(document.querySelector(".au-result--kept li")?.textContent).toBe("Moved 09:00–10:00 to A-1");
-    expect(screen.getByText("Jira said no")).toBeTruthy();
   });
 
   it("shows one outcome line after applying, counting only what was sent", async () => {
@@ -983,27 +889,20 @@ describe("approve and apply", () => {
     expect(screen.getAllByText("Skipped — not approved")).toHaveLength(1);
   });
 
-  it("folds an applied card: no Fix list, no note button, Evidence and Result stay", () => {
-    const steps: Step[] = [{ kind: "describe", block: { ref: "id", id: 1 }, description: "x" }];
-    render(<AuditRun audit={audit([applied(steps, [], { done: ["d"] })])} />);
-    expect(screen.queryByText("Fix")).toBeNull();
-    expect(screen.queryByRole("button", { name: /note/i })).toBeNull();
-    expect(screen.getByText("Evidence")).toBeTruthy();
-    expect(document.querySelector(".au-result")).toBeTruthy();
-  });
-
-  it("keeps the Fix list and note button on failed and stale cards", () => {
-    render(<AuditRun audit={audit([withSteps(1, { status: "failed", error: "x" }), withSteps(2, { status: "stale" })])} />);
-    expect(screen.getAllByText("Fix")).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Add note" })).toHaveLength(2);
-  });
-
-  it("puts the problem sentence first in the card, before the check and status", () => {
+  it("puts the problem sentence first in the card, with the status chip beside it and the check below", () => {
     render(<AuditRun audit={audit([withSteps(1, { title: "Ticket is wrong for this block" })])} />);
-    const first = document.querySelector(".au-finding")?.firstElementChild as HTMLElement;
+    const first = document.querySelector(".au-finding-head")?.firstElementChild as HTMLElement;
+    expect(document.querySelector(".au-finding")?.firstElementChild?.className).toBe("au-finding-head");
     expect(first.tagName).toBe("H3");
     expect(first.textContent).toBe("Ticket is wrong for this block");
     expect(first.className).toBe("au-problem");
+    expect(document.querySelector(".au-finding-head .au-chip")?.textContent).toBe("Open");
+    expect(document.querySelector(".au-finding-head + .au-check")).toBeTruthy(); // check label under the head, not in it
+  });
+
+  it("offers the note only on open findings", () => {
+    render(<AuditRun audit={audit([withSteps(1, { status: "applied" }), withSteps(2, { status: "failed", error: "x" }), withSteps(3, { status: "stale" })])} />);
+    expect(screen.queryByRole("button", { name: /note/i })).toBeNull();
   });
 
   it("Escape in the note reverts to the saved text and closes without saving", () => {

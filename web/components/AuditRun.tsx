@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { saveAuditNote } from "@/app/actions-audit";
 import type { Audit, CheckId, Finding } from "@/lib/audit_contract";
 import type { AuditDetails } from "@/lib/auditDetails";
-import { FindingBlocks, Keyed } from "./AuditBlocks";
+import { FindingTable, FindingWhy } from "./AuditBlocks";
 import { findingsLabel } from "./AuditList";
-import { ApplyBar, ApproveRow, type Approval, Result, useApply } from "./AuditApply";
+import { ApplyBar, ApproveRow, type Approval, useApply } from "./AuditApply";
 import { describeStep } from "./auditWords";
 import { DayIcon, FlagIcon, LoggedIcon, RefreshIcon, TasksIcon } from "./icons";
 import { shortDay } from "./Unbilled";
@@ -186,42 +186,19 @@ function FindingCard({
 }) {
   const Icon = STATUS_ICON[f.status];
   const label = CHECK_LABELS[f.check as CheckId] ?? f.check;
-  const folded = f.status === "applied";
   return (
     <li className="au-finding" id={`au-f-${f.id}`} tabIndex={-1}>
-      <h3 className={approval.ticked && approval.pick ? "au-problem au-problem--pick" : "au-problem"}>{f.title}</h3>
       <div className="au-finding-head">
-        <span className="au-check" title={f.check}>
-          {label}
-        </span>
+        <h3 className={approval.ticked && approval.pick ? "au-problem au-problem--pick" : "au-problem"}>{f.title}</h3>
         <span className={`au-chip au-chip--${f.status}`}>
           <Icon size={14} />
           {f.status[0].toUpperCase() + f.status.slice(1)}
         </span>
       </div>
-      {f.evidence.length > 0 && (
-        <>
-          <p className="au-label">Evidence</p>
-          <ul className="au-evidence">
-            {f.evidence.map((e, i) => (
-              <li key={i}>{e}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      <FindingBlocks f={f} details={details} />
-      {!folded && f.steps.length > 0 && (
-        <>
-          <p className="au-label">Fix</p>
-          <ol className="au-steps">
-            {f.steps.map((s, i) => (
-              <li key={i}>
-                <Keyed text={describeStep(s, f.steps, f.expect)} />
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+      <p className="au-check" title={f.check}>
+        {label}
+      </p>
+      <FindingTable f={f} details={details} scale={approval.scale} />
       {f.status === "stale" ? (
         <p className="au-error">
           <FlagIcon size={14} />
@@ -235,9 +212,9 @@ function FindingCard({
           </p>
         )
       )}
-      {(f.status === "applied" || f.status === "failed") && <Result f={f} scale={approval.scale} />}
+      <FindingWhy f={f} details={details} />
       <ApproveRow f={f} noted={Boolean(note)} a={approval} />
-      {!folded && <NoteBox finding={f} onSaved={onNote} />}
+      {f.status === "open" && <NoteBox finding={f} onSaved={onNote} />}
     </li>
   );
 }
