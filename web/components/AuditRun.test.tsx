@@ -900,6 +900,13 @@ describe("approve and apply", () => {
     expect(document.querySelector(".au-finding-head + .au-check")).toBeTruthy(); // check label under the head, not in it
   });
 
+  it("puts Approve first and Add note beside it in one actions row", () => {
+    render(<AuditRun audit={audit([withSteps(1)])} />);
+    const row = document.querySelector(".au-actions") as HTMLElement;
+    expect(row.firstElementChild?.className).toBe("au-approve");
+    expect(row.querySelector("button")?.textContent).toBe("Add note");
+  });
+
   it("offers the note only on open findings", () => {
     render(<AuditRun audit={audit([withSteps(1, { status: "applied" }), withSteps(2, { status: "failed", error: "x" }), withSteps(3, { status: "stale" })])} />);
     expect(screen.queryByRole("button", { name: /note/i })).toBeNull();

@@ -25,26 +25,21 @@ function TicketCell({ r, side, tickets }: { r: TRow; side: Side; tickets: AuditD
   const title = r.ticket ? tickets[r.ticket]?.summary : undefined;
   return (
     <>
-      {r.ticket ? (
-        <>
-          <span className="au-key">{r.ticket}</span>
-          {title && (
-            <>
-              {" "}
-              <span className="au-tt" title={title}>{title}</span>
-            </>
-          )}
-        </>
-      ) : (
-        "No ticket"
+      <div className="au-tk">
+        {r.ticket ? <span className="au-key">{r.ticket}</span> : "No ticket"}
+        {r.personal && <span className="au-tag">Personal</span>}
+        {side === "before" &&
+          r.marks.map((m) => (
+            <span key={m} className="au-tag au-tag--warn" title={m}>
+              {SHORT_MARK(m)}
+            </span>
+          ))}
+      </div>
+      {title && (
+        <span className="au-tt au-tt--sub" title={title}>
+          {title}
+        </span>
       )}
-      {r.personal && <span className="au-tag">Personal</span>}
-      {side === "before" &&
-        r.marks.map((m) => (
-          <span key={m} className="au-tag au-tag--warn" title={m}>
-            {SHORT_MARK(m)}
-          </span>
-        ))}
     </>
   );
 }

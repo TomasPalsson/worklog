@@ -213,8 +213,10 @@ function FindingCard({
         )
       )}
       <FindingWhy f={f} details={details} />
-      <ApproveRow f={f} noted={Boolean(note)} a={approval} />
-      {f.status === "open" && <NoteBox finding={f} onSaved={onNote} />}
+      <div className="au-actions">
+        <ApproveRow f={f} noted={Boolean(note)} a={approval} />
+        {f.status === "open" && <NoteBox finding={f} onSaved={onNote} />}
+      </div>
     </li>
   );
 }

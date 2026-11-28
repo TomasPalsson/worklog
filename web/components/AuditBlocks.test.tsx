@@ -227,6 +227,16 @@ describe("Before / After table (FR-21..25)", () => {
     expect(table("Before")).toBeUndefined();
   });
 
+  it("puts the ticket title on its own line under the key, full title in title, in Before and After alike", () => {
+    show(finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }]), details([block()], [ticket(), ticket({ key: "ABC-2", summary: "A very long billing title ".repeat(6) })]));
+    for (const name of ["Before", "After"] as const) {
+      const cell = rowsOf(name)[0][TICKET];
+      expect(cell.querySelector(".au-tk .au-key")).toBeTruthy();
+      expect(cell.querySelector(".au-tk .au-tt")).toBeNull(); // title is not on the key's line
+      expect(cell.querySelector(".au-tt--sub")?.getAttribute("title")).toBe(name === "Before" ? "Login fixes" : "A very long billing title ".repeat(6));
+    }
+  });
+
   it("keeps a ticket key in one nowrap span", () => {
     show(finding([]));
     expect(rowsOf("Before")[0][TICKET].querySelectorAll(".au-key")).toHaveLength(1);
