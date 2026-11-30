@@ -656,3 +656,49 @@ async fn line_text_that_changed_since_the_audit_is_stale_not_failed() {
     assert_eq!(f.error.as_deref(), Some("changed since audit, ask in chat"));
     assert_eq!(line_text_now(&s).await, None);
 }
+
+fn put(uri: &str, body: Value) -> Request<Body> {
+    Request::put(uri)
+        .header("content-type", "application/json")
+        .body(Body::from(serde_json::to_vec(&body).unwrap()))
+        .unwrap()
+}
+
+// catches: PUT route missing; wrong status mapping for refused, unknown and bad bodies
+#[tokio::test(flavor = "current_thread")]
+async fn put_finding_replaces_open_refuses_applied_and_unknown() {
+    let s = state();
+    let (_, a) = call(
+        &s,
+        post("/audit/runs", audit(vec![finding("day_not_8h", json!([]))])),
+    )
+    .await;
+    let fid = a["findings"][0]["id"].as_i64().unwrap();
+    let uri = format!("/audit/findings/{fid}");
+    let mut body = finding("short_text", json!([]));
+    body["title"] = json!("Lagfærð færsla");
+
+    let (code, f) = call(&s, put(&uri, body.clone())).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(f["id"], fid);
+    assert_eq!(f["title"], "Lagfærð færsla");
+    assert_eq!(f["check"], "short_text");
+    let (_, got) = call(&s, get(&format!("/audit/runs/{}", a["id"]))).await;
+    assert_eq!(got["findings"][0]["title"], "Lagfærð færsla");
+
+    let mut bad = body.clone();
+    bad["check"] = json!("nope");
+    let (code, _) = call(&s, put(&uri, bad)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+
+    let (code, _) = call(&s, put("/audit/findings/999", body.clone())).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+
+    {
+        let c = s.conn.lock().await;
+        crate::audit_store::record_outcome(&c, fid, FindingStatus::Applied, None, None).unwrap();
+    }
+    let (code, e) = call(&s, put(&uri, body)).await;
+    assert_eq!(code, StatusCode::CONFLICT);
+    assert_eq!(e["error"], crate::audit_contract::REASON_NOT_OPEN);
+}

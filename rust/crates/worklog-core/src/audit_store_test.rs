@@ -378,3 +378,100 @@ fn line_text_created_reference_must_point_to_an_earlier_create_ticket() {
         key: "GENAI-2248".to_string()
     })]));
 }
+
+fn replacement() -> NewFinding {
+    let mut f = finding("2026-11-03", "short_text", vec![describe(block(7))]);
+    f.title = "Lagfærður texti: þjónusta".to_string();
+    f.evidence = vec!["Ný sönnun".to_string()];
+    f.expect = vec![];
+    f
+}
+
+#[test]
+fn update_replaces_an_open_finding_in_place_keeps_note_and_siblings() {
+    let conn = db::open_memory().unwrap();
+    let audit = create_audit(
+        &conn,
+        &audit_with(vec![
+            finding("2026-11-02", "wrong_ticket", vec![]),
+            finding("2026-11-02", "day_not_8h", vec![]),
+        ]),
+    )
+    .unwrap();
+    let (first, second) = (audit.findings[0].id, audit.findings[1].id);
+    set_note(&conn, first, Some("athugasemd")).unwrap();
+    record_outcome(&conn, first, FindingStatus::Open, None, Some("old error")).unwrap();
+    let new = replacement();
+    let got = update_finding(&conn, first, &new).unwrap().unwrap();
+    // catches: a new row instead of in place (id changes), fields not replaced
+    assert_eq!(got.id, first);
+    assert_eq!(got.audit_id, audit.id);
+    assert_eq!(got.day, new.day);
+    assert_eq!(got.check, new.check);
+    assert_eq!(got.title, "Lagfærður texti: þjónusta");
+    assert_eq!(got.evidence, new.evidence);
+    assert_eq!(got.steps, new.steps);
+    assert_eq!(got.expect, new.expect);
+    // catches: note wiped by the update
+    assert_eq!(got.note.as_deref(), Some("athugasemd"));
+    // catches: stale error/result left behind
+    assert_eq!(
+        (got.status, got.result, got.error),
+        (FindingStatus::Open, None, None)
+    );
+    // catches: UPDATE without WHERE id (siblings overwritten) or a duplicate row
+    let read = get_audit(&conn, audit.id).unwrap().unwrap();
+    assert_eq!(read.findings.len(), 2);
+    let sibling = read.findings.iter().find(|f| f.id == second).unwrap();
+    assert_eq!(sibling.check, "day_not_8h");
+    assert_eq!(sibling.title, audit.findings[1].title);
+}
+
+#[test]
+fn update_refuses_every_status_but_open_and_changes_nothing() {
+    // catches: status check missing, or only checking one non-open status
+    for status in [
+        FindingStatus::Applied,
+        FindingStatus::Failed,
+        FindingStatus::Stale,
+    ] {
+        let conn = db::open_memory().unwrap();
+        let audit = create_audit(&conn, &one_finding(vec![])).unwrap();
+        let id = audit.findings[0].id;
+        record_outcome(&conn, id, status, None, None).unwrap();
+        let err = update_finding(&conn, id, &replacement()).unwrap_err();
+        assert_eq!(err.to_string(), crate::audit_contract::REASON_NOT_OPEN);
+        let read = get_finding(&conn, id).unwrap().unwrap();
+        assert_eq!(read.title, audit.findings[0].title, "{status:?}");
+        assert_eq!(read.status, status);
+    }
+}
+
+#[test]
+fn update_unknown_id_is_none_and_creates_nothing() {
+    // catches: Err or an insert for a missing id
+    let conn = db::open_memory().unwrap();
+    assert_eq!(update_finding(&conn, 99999, &replacement()).unwrap(), None);
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM audit_findings", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn update_validates_like_create_and_leaves_the_finding_untouched() {
+    let conn = db::open_memory().unwrap();
+    let audit = create_audit(&conn, &one_finding(vec![])).unwrap();
+    let id = audit.findings[0].id;
+    // catches: unknown check accepted on update
+    let mut bad_check = replacement();
+    bad_check.check = "nope".to_string();
+    assert!(update_finding(&conn, id, &bad_check).is_err());
+    // catches: a forward / wrong-kind step reference accepted on update
+    let mut bad_ref = replacement();
+    bad_ref.steps = vec![describe(BlockRef::SplitHead { step: 0 })];
+    assert!(update_finding(&conn, id, &bad_ref).is_err());
+    let read = get_finding(&conn, id).unwrap().unwrap();
+    assert_eq!(read.title, audit.findings[0].title);
+    assert_eq!(read.check, "wrong_ticket");
+}

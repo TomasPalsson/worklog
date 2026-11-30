@@ -84,7 +84,7 @@ use anyhow::{Context, Result};
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::{DateTime, NaiveDate, Utc};
 use rusqlite::{Connection, OptionalExtension};
@@ -94,7 +94,7 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Mutex;
 use tracing::{error, info, warn};
 
-use crate::audit_contract::{ROUTE_APPLY, ROUTE_AUDIT, ROUTE_AUDITS, ROUTE_NOTE};
+use crate::audit_contract::{ROUTE_APPLY, ROUTE_AUDIT, ROUTE_AUDITS, ROUTE_FINDING, ROUTE_NOTE};
 use crate::billing;
 use crate::billing_deildir;
 use crate::billing_registry;
@@ -255,6 +255,7 @@ pub fn router(state: Shared) -> Router {
         )
         .route(ROUTE_AUDIT, get(daemon_audit::get_one))
         .route(ROUTE_NOTE, post(daemon_audit::set_note))
+        .route(ROUTE_FINDING, put(daemon_audit::update_finding))
         .route(ROUTE_APPLY, post(daemon_audit::apply))
         .route("/blocks/note", post(daemon_note_block::log_note))
         .route(

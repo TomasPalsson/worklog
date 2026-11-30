@@ -3,7 +3,7 @@
 
 use crate::audit_contract::{
     ApplyResult, Audit, AuditListItem, AuditPeriod, BlockRef, Finding, FindingStatus, NewAudit,
-    NewFinding, PeriodKind, Step, TicketRef, CHECK_IDS,
+    NewFinding, PeriodKind, Step, TicketRef, CHECK_IDS, REASON_NOT_OPEN,
 };
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::{SecondsFormat, Utc};
@@ -265,6 +265,38 @@ pub fn set_note(conn: &Connection, finding_id: i64, note: Option<&str>) -> Resul
     )
     .context("set_note")?;
     get_finding(conn, finding_id)
+}
+
+/// Replaces an open finding in place; the Owner's note stays. `None` back when
+/// the finding is missing; any other status is refused with `REASON_NOT_OPEN`.
+pub fn update_finding(
+    conn: &Connection,
+    finding_id: i64,
+    new: &NewFinding,
+) -> Result<Option<Finding>> {
+    validate_finding(new)?;
+    let changed = conn
+        .execute(
+            "UPDATE audit_findings
+                SET day = ?1, check_id = ?2, title = ?3, evidence = ?4, steps = ?5,
+                    expect = ?6, result = NULL, error = NULL
+              WHERE id = ?7 AND status = 'open'",
+            params![
+                new.day,
+                new.check,
+                new.title,
+                serde_json::to_string(&new.evidence)?,
+                serde_json::to_string(&new.steps)?,
+                serde_json::to_string(&new.expect)?,
+                finding_id,
+            ],
+        )
+        .context("update_finding")?;
+    let found = get_finding(conn, finding_id)?;
+    if changed == 0 && found.is_some() {
+        bail!("{REASON_NOT_OPEN}");
+    }
+    Ok(found)
 }
 
 pub fn record_outcome(

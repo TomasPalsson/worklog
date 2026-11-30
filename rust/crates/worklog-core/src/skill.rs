@@ -327,6 +327,7 @@ mod tests {
             "named after the month it ends in",
             "worklog audit create --file",
             "worklog audit show --notes",
+            "worklog audit update --finding",
             "never runs collect, infer",
             "look at the notes",
             "opencode.db",

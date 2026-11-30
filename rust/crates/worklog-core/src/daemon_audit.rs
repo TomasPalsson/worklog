@@ -10,8 +10,8 @@ use axum::Json;
 
 use crate::audit_apply::{is_stale, run_step, ApplyCtx};
 use crate::audit_contract::{
-    ApplyBody, ApplyItem, Audit, AuditListItem, Finding, FindingStatus, NewAudit, SetNoteBody,
-    Step, REASON_STALE,
+    ApplyBody, ApplyItem, Audit, AuditListItem, Finding, FindingStatus, NewAudit, NewFinding,
+    SetNoteBody, Step, REASON_NOT_OPEN, REASON_STALE,
 };
 use crate::audit_store;
 use crate::collectors::jira::JiraAuth;
@@ -94,6 +94,26 @@ pub async fn set_note(
     .await?
     .map(Json)
     .ok_or_else(|| ApiError::NotFound(anyhow::anyhow!("finding {id} not found")))
+}
+
+pub async fn update_finding(
+    State(state): State<Shared>,
+    AxumPath(id): AxumPath<i64>,
+    Json(body): Json<NewFinding>,
+) -> Result<Json<Finding>, ApiError> {
+    with_conn(state, move |c| audit_store::update_finding(c, id, &body))
+        .await
+        .map_err(|e| {
+            if e.to_string() == REASON_NOT_OPEN {
+                ApiError::Conflict(e)
+            } else if e.chain().any(|c| c.is::<rusqlite::Error>()) {
+                ApiError::Internal(e)
+            } else {
+                ApiError::BadRequest(e)
+            }
+        })?
+        .map(Json)
+        .ok_or_else(|| ApiError::NotFound(anyhow::anyhow!("finding {id} not found")))
 }
 
 pub async fn apply(

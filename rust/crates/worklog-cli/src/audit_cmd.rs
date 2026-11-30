@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
-use serde_json::to_value;
-use worklog_core::audit_contract::{Audit, AuditListItem, NewAudit};
+use serde_json::{to_value, Value};
+use worklog_core::audit_contract::{Audit, AuditListItem, Finding, NewAudit, NewFinding};
+use worklog_core::http;
 
 use crate::daemon_client as daemon;
 use crate::style;
@@ -17,6 +18,13 @@ use crate::ticket_cmd::dump;
 pub enum AuditCmd {
     /// Store an audit from a JSON file; prints its id.
     Create {
+        #[arg(long)]
+        file: PathBuf,
+    },
+    /// Replace an open finding from a JSON file holding one finding.
+    Update {
+        #[arg(long)]
+        finding: i64,
         #[arg(long)]
         file: PathBuf,
     },
@@ -43,6 +51,14 @@ pub fn run_audit<W: Write>(sub: AuditCmd, out: &mut W, json: bool) -> Result<()>
                 out,
                 &format!("Stored audit {} ({} findings)", a.id, a.findings.len()),
             )?)
+        }
+        AuditCmd::Update { finding, file } => {
+            let new = read_new_finding(&file)?;
+            let f: Finding = put_finding(finding, &to_value(&new)?)?;
+            if json {
+                return dump(out, &f);
+            }
+            Ok(style::ok(out, &format!("Updated finding {}", f.id))?)
         }
         AuditCmd::List => {
             let items: Vec<AuditListItem> = daemon::get("/audit/runs")?;
@@ -78,6 +94,31 @@ fn read_new_audit(file: &Path) -> Result<NewAudit> {
     let text =
         std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
     serde_json::from_str(&text).with_context(|| format!("{} is not a valid audit", file.display()))
+}
+
+fn read_new_finding(file: &Path) -> Result<NewFinding> {
+    let text =
+        std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    serde_json::from_str(&text)
+        .with_context(|| format!("{} is not a valid finding", file.display()))
+}
+
+fn put_finding(id: i64, body: &Value) -> Result<Finding> {
+    let path = format!("/audit/findings/{id}");
+    let resp = http::client()?
+        .put(format!("{}{path}", daemon::BASE))
+        .json(body)
+        .send()
+        .with_context(|| format!("PUT {path} — is the worklog daemon running?"))?;
+    let status = resp.status();
+    let text = resp.text().context("reading daemon response body")?;
+    if !status.is_success() {
+        let message = serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|v| v.get("error").and_then(Value::as_str).map(String::from));
+        anyhow::bail!(message.unwrap_or_else(|| format!("daemon returned HTTP {status}: {text}")));
+    }
+    serde_json::from_str(&text).context("decoding daemon JSON response")
 }
 
 fn render_list<W: Write>(out: &mut W, items: &[AuditListItem]) -> Result<()> {
@@ -185,6 +226,7 @@ mod tests {
         // catches: a verb or flag missing from the Cmd enum
         for args in [
             &["audit", "create", "--file", "a.json"][..],
+            &["audit", "update", "--finding", "3", "--file", "f.json"],
             &["audit", "list"],
             &["audit", "show"],
             &["audit", "show", "7"],
@@ -196,6 +238,19 @@ mod tests {
         }
         // catches: --file made optional
         assert!(Cli::try_parse_from(["worklog", "audit", "create"]).is_err());
+        // catches: --finding or --file optional on update, finding id parsed as free text
+        assert!(Cli::try_parse_from(["worklog", "audit", "update", "--file", "f.json"]).is_err());
+        assert!(Cli::try_parse_from(["worklog", "audit", "update", "--finding", "3"]).is_err());
+        assert!(Cli::try_parse_from([
+            "worklog",
+            "audit",
+            "update",
+            "--finding",
+            "x",
+            "--file",
+            "f.json"
+        ])
+        .is_err());
         // catches: id parsed as free text
         assert!(Cli::try_parse_from(["worklog", "audit", "show", "abc"]).is_err());
     }
@@ -266,6 +321,26 @@ mod tests {
         )
         .unwrap();
         assert_eq!(read_new_audit(&good).unwrap().findings.len(), 0);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn update_file_rejects_missing_and_malformed_and_reads_a_finding() {
+        // catches: errors swallowed; an audit file accepted as a finding
+        let dir = std::env::temp_dir().join(format!("audit_upd_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(read_new_finding(&dir.join("missing.json")).is_err());
+        let bad = dir.join("bad.json");
+        std::fs::write(&bad, r#"{"period":{}}"#).unwrap();
+        let err = read_new_finding(&bad).unwrap_err().to_string();
+        assert!(err.contains("not a valid finding"), "{err}");
+        let good = dir.join("good.json");
+        std::fs::write(
+            &good,
+            r#"{"day":"2026-11-20","check":"short_text","title":"Texti","evidence":[],"steps":[],"expect":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(read_new_finding(&good).unwrap().title, "Texti");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

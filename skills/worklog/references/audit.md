@@ -21,6 +21,7 @@ An audit never runs collect, infer, estimate or sync, and never uses `worklog da
 3. Write the audit JSON to a temp file and store it: `worklog audit create --file <path>` (prints the audit id). A bad check id or a step pointing at a later or wrong-kind step refuses the whole audit with the reason; fix and retry.
 4. Tell the Owner the id and to open the Audit page. Do not apply.
 5. On "look at the notes": run `worklog audit show --notes` (add the id for an older audit). A noted finding stays open and is never applied by the page. Redo each noted fix in chat like a normal edit (`worklog block assign/split/duration/describe/personal`, `worklog ticket hours`, `worklog ticket create`), showing old -> new and asking before each write. Store a new audit only if the Owner asks.
+6. A small correction to a finding that is still open (e.g. the wording of a proposed text): write that one finding's JSON (`day`, `check`, `title`, `evidence`, `steps`, `expect`) to a temp file and run `worklog audit update --finding <id> --file <path>`; it replaces the finding in place and keeps the Owner's note. Do not store a new audit for it. Use `worklog audit create` only for a new period or when the finding is no longer open (applied, failed or stale refuses with the reason).
 
 ## Sources
 

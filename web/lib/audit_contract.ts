@@ -33,6 +33,7 @@ export type CheckId = (typeof CHECK_IDS)[number];
 export const REASON_STALE = "changed since audit, ask in chat";
 export const REASON_NO_TICKETS = "pick at least one ticket";
 export const REASON_DAY_FULL = "day already at 8h";
+export const REASON_NOT_OPEN = "only an open finding can be changed";
 
 export type PeriodKind = "day" | "week" | "billing_period";
 

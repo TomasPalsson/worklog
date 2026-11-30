@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub const ROUTE_AUDITS: &str = "/audit/runs"; // GET list, POST create
 pub const ROUTE_AUDIT: &str = "/audit/runs/:id"; // GET one
 pub const ROUTE_NOTE: &str = "/audit/findings/:id/note"; // POST SetNoteBody
+pub const ROUTE_FINDING: &str = "/audit/findings/:id"; // PUT NewFinding -> Finding
 pub const ROUTE_APPLY: &str = "/audit/runs/:id/apply"; // POST ApplyBody
 
 /// A scaled day totals this many seconds.
@@ -47,6 +48,7 @@ pub const CHECK_IDS: [&str; 21] = [
 pub const REASON_STALE: &str = "changed since audit, ask in chat";
 pub const REASON_NO_TICKETS: &str = "pick at least one ticket";
 pub const REASON_DAY_FULL: &str = "day already at 8h";
+pub const REASON_NOT_OPEN: &str = "only an open finding can be changed";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
