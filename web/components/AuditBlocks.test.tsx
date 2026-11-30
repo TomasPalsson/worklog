@@ -237,6 +237,16 @@ describe("Before / After table (FR-21..25)", () => {
     }
   });
 
+  it("keeps the mark tags out of the struck Before ticket text", () => {
+    show(finding([{ kind: "assign", block: on(5), ticket: { ref: "key", key: "ABC-2" } }]), details([block()], [ticket({ summary: "Billing export" })]));
+    const cell = rowsOf("Before")[0][TICKET];
+    expect(cell.className).toBe("au-old");
+    const tags = [...cell.querySelectorAll(".au-tag")];
+    expect(tags.length).toBeGreaterThan(0);
+    for (const t of tags) expect(t.closest(".au-key, .au-tt, .au-tn")).toBeNull(); // catches a tag inside the struck span
+    expect(cell.querySelector(".au-key")).toBeTruthy(); // the struck parts still exist
+  });
+
   it("keeps a ticket key in one nowrap span", () => {
     show(finding([]));
     expect(rowsOf("Before")[0][TICKET].querySelectorAll(".au-key")).toHaveLength(1);

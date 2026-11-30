@@ -26,7 +26,7 @@ function TicketCell({ r, side, tickets }: { r: TRow; side: Side; tickets: AuditD
   return (
     <>
       <div className="au-tk">
-        {r.ticket ? <span className="au-key">{r.ticket}</span> : "No ticket"}
+        {r.ticket ? <span className="au-key">{r.ticket}</span> : <span className="au-tn">No ticket</span>}
         {r.personal && <span className="au-tag">Personal</span>}
         {side === "before" &&
           r.marks.map((m) => (

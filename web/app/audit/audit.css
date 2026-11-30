@@ -176,7 +176,10 @@
 .au-tbl th.au-c-length { text-align: right; }
 .au-c-ticket { width: 40%; }
 .au-same { color: var(--fg-muted); }
-.au-old { color: var(--fg-muted); text-decoration: line-through; }
+.au-old { color: var(--fg-muted); }
+.au-old:not([data-label="Ticket"]), .au-old .au-key, .au-old .au-tt, .au-old .au-tn { text-decoration: line-through; }
+.au-old .au-tag { color: var(--fg); text-decoration: none; }
+.au-old .au-tag--warn { color: var(--amber-ink); }
 .au-chg { background: var(--sage-bg); color: var(--sage-ink); font-weight: 600; }
 .au-tt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .au-tt--sub { font-size: 12px; font-weight: 400; color: var(--fg-muted); }
