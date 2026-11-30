@@ -158,9 +158,9 @@
 :root:has(.au-apply) { scroll-padding-bottom: 104px; }
 @media (max-width: 640px) { :root:has(.au-apply) { scroll-padding-bottom: calc(168px + env(safe-area-inset-bottom)); } }
 
-.au-block-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--fg); text-decoration: none; }
+.au-block-link { display: inline-flex; align-items: center; min-height: 24px; padding: 0 4px; margin: 0 -4px; border-radius: var(--radius-sm); color: var(--fg); text-decoration: none; transition: background-color 120ms ease-out, color 120ms ease-out; }
 .au-block-link::after { content: "↗"; margin-left: 4px; font-size: 11px; color: var(--fg-muted); }
-@media (hover: hover) { .au-block-link:hover { text-decoration: underline; } }
+@media (hover: hover) { .au-block-link:hover { text-decoration: underline; background: var(--bg-raised); } .au-block-link:hover::after { color: var(--fg); } }
 .au-block-link:focus-visible { text-decoration: underline; }
 .au-block-link:active { opacity: 0.7; }
 .au-mark { color: var(--amber-ink); font-weight: 600; }
@@ -194,6 +194,7 @@
 .au-why summary::before { content: "▸"; display: inline-block; width: 14px; transition: transform 140ms ease-out; }
 .au-why[open] summary::before { transform: rotate(90deg); }
 @media (hover: hover) { .au-why summary:hover { color: var(--fg); } }
+.au-why summary:active { background: var(--bg-sunk); color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .au-why summary::before { transition: none; } }
 .au-why[open] summary { margin-bottom: 4px; }
 .au-facts { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; color: var(--fg-muted); display: flex; flex-direction: column; gap: 2px; }
