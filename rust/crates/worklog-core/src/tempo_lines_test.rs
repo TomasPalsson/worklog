@@ -433,6 +433,23 @@ fn pin_hours_rejects_invalid_seconds_without_writing() {
 }
 
 #[test]
+fn pin_hours_takes_exact_hours_only_on_absence_tickets() {
+    let conn = db::open_memory().unwrap();
+    // 7,85 h on sick leave (APRO-10) and vacation (APRO-2) is the APRÓ day; a work ticket keeps half hours.
+    pin_hours(&conn, &hours_body("APRO-10", Some(28_260))).expect("absence takes 7,85 h");
+    pin_hours(&conn, &hours_body("APRO-2", Some(28_260))).expect("vacation takes 7,85 h");
+    let err =
+        pin_hours(&conn, &hours_body("APRO-1", Some(28_260))).expect_err("work stays half-hour");
+    assert!(err.downcast_ref::<InvalidHours>().is_some());
+    // Still positive only, even on absence (catches dropping the sign check for the exception).
+    for bad in [0, -60] {
+        let err = pin_hours(&conn, &hours_body("APRO-10", Some(bad))).expect_err("invalid hours");
+        assert!(err.downcast_ref::<InvalidHours>().is_some(), "{bad}");
+    }
+    assert_eq!(row_count(&conn), 2);
+}
+
+#[test]
 fn pin_hours_before_any_block_applies_once_a_block_lands() {
     let conn = db::open_memory().unwrap();
     // A "line must exist" check (as in set_hours) would drop this pin.

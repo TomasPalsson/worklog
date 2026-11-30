@@ -15,7 +15,7 @@ pub const SCHEMA_SQL: &str = include_str!("../sql/schema.sql");
 /// Monotonic integer version of the schema, bumped by future migrations.
 /// Stored in `PRAGMA user_version` so we can detect stale dbs without adding
 /// a dedicated table.
-pub const SCHEMA_VERSION: i32 = 21;
+pub const SCHEMA_VERSION: i32 = 22;
 
 /// Open a connection at `path`, enable WAL + FK, and run migrations.
 pub fn open(path: &Path) -> Result<Connection> {
@@ -111,8 +111,46 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if from_version < 15 {
         run_upgrade_006(conn).context("running spec 006 upgrade")?;
     }
+    if from_version < 22 {
+        relax_tempo_line_hours_check(conn).context("relaxing tempo_line_texts hours check")?;
+    }
     conn.pragma_update(None, "user_version", SCHEMA_VERSION)
         .context("stamping user_version")?;
+    Ok(())
+}
+
+/// SQLite cannot alter a CHECK, so rebuild the table. Runs after the
+/// `ensure_tempo_line_texts_*` ALTERs so every column exists to copy.
+fn relax_tempo_line_hours_check(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE tempo_line_texts_new (
+            day TEXT NOT NULL,
+            jira_issue TEXT NOT NULL,
+            text TEXT,
+            text_origin TEXT CHECK(text_origin IN ('generated', 'manual')),
+            source_hash TEXT,
+            hours_override_seconds INTEGER CHECK(hours_override_seconds IS NULL OR hours_override_seconds > 0),
+            updated_at TEXT NOT NULL,
+            check_status TEXT CHECK(check_status IN ('passed', 'needs_look')),
+            auto_sent_at TEXT,
+            confirmed_at TEXT,
+            send_error TEXT,
+            match_status TEXT CHECK(match_status IN ('already_in_tempo')),
+            match_tempo_id TEXT,
+            match_basis TEXT,
+            PRIMARY KEY(day, jira_issue)
+        );
+        INSERT INTO tempo_line_texts_new
+            (day, jira_issue, text, text_origin, source_hash, hours_override_seconds, updated_at,
+             check_status, auto_sent_at, confirmed_at, send_error, match_status, match_tempo_id, match_basis)
+        SELECT day, jira_issue, text, text_origin, source_hash, hours_override_seconds, updated_at,
+             check_status, auto_sent_at, confirmed_at, send_error, match_status, match_tempo_id, match_basis
+        FROM tempo_line_texts;
+        DROP TABLE tempo_line_texts;
+        ALTER TABLE tempo_line_texts_new RENAME TO tempo_line_texts;",
+    )?;
+    tx.commit()?;
     Ok(())
 }
 

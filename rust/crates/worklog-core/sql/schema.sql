@@ -360,15 +360,15 @@ CREATE TABLE IF NOT EXISTS billing_line_texts (
 
 -- ───────────────────────── tempo ticket lines (spec 011) ─────────────────────────
 -- One row per (day, jira_issue): the stored worklog text and optional
--- hours override for that ticket line. `hours_override_seconds` is a
--- positive multiple of 30 minutes; see tempo_line_contract.rs.
+-- hours override for that ticket line. `hours_override_seconds` is positive;
+-- the half-hour rule (except absence tickets) is enforced in tempo_lines.rs.
 CREATE TABLE IF NOT EXISTS tempo_line_texts (
     day TEXT NOT NULL,
     jira_issue TEXT NOT NULL,
     text TEXT,
     text_origin TEXT CHECK(text_origin IN ('generated', 'manual')),
     source_hash TEXT,
-    hours_override_seconds INTEGER CHECK(hours_override_seconds IS NULL OR (hours_override_seconds > 0 AND hours_override_seconds % 1800 = 0)),
+    hours_override_seconds INTEGER CHECK(hours_override_seconds IS NULL OR hours_override_seconds > 0),
     updated_at TEXT NOT NULL,
     PRIMARY KEY(day, jira_issue)
 );

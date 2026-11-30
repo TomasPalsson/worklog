@@ -275,9 +275,15 @@ pub fn pin_hours(conn: &Connection, body: &SetTempoLineHours) -> Result<()> {
     write_hours(conn, &key, body.seconds)
 }
 
+/// APRÓ absence tickets (vacation, paid leave, sickness): logged as the exact
+/// 7,85 h workday (or what fills a mixed day up to it), not in half hours.
+const ABSENCE_TICKETS: [&str; 5] = ["APRO-2", "APRO-3", "APRO-10", "APRO-11", "APRO-12"];
+
 fn check_hours(body: &SetTempoLineHours) -> Result<()> {
+    let exact_ok = ABSENCE_TICKETS.contains(&body.jira_issue.as_str());
     match body.seconds {
-        Some(s) if s <= 0 || s % HALF_HOUR_SECONDS != 0 => Err(InvalidHours(s).into()),
+        Some(s) if s <= 0 => Err(InvalidHours(s).into()),
+        Some(s) if !exact_ok && s % HALF_HOUR_SECONDS != 0 => Err(InvalidHours(s).into()),
         _ => Ok(()),
     }
 }
