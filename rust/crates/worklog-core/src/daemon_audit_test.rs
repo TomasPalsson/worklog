@@ -608,3 +608,51 @@ async fn created_ticket_is_recorded_and_later_steps_can_use_it() {
         .created_keys
         .is_empty());
 }
+
+fn line_text(was: Value, text: &str) -> Value {
+    json!({"kind": "line_text", "day": DAY, "ticket": {"ref": "key", "key": "GENAI-2248"},
+           "was": was, "text": text})
+}
+
+async fn line_text_now(s: &Shared) -> Option<String> {
+    let c = s.conn.lock().await;
+    let k = crate::tempo_line_contract::TempoLineKey {
+        day: DAY.to_string(),
+        jira_issue: "GENAI-2248".to_string(),
+    };
+    crate::tempo_lines::line_for(&c, &k).unwrap().unwrap().text
+}
+
+// catches: line_text not routed through run_step; applied status not recorded
+#[tokio::test(flavor = "current_thread")]
+async fn line_text_finding_is_applied() {
+    let s = state();
+    hour_block(&s, Some("GENAI-2248")).await;
+    let a = store(
+        &s,
+        vec![finding("short_text", json!([line_text(Value::Null, "Lagfæring á þjónustu")]))],
+    )
+    .await;
+    let out = run(&s, a.id, items(&[a.findings[0].id])).await;
+    let f = &out.findings[0];
+    assert_eq!(f.status, FindingStatus::Applied);
+    assert_eq!(f.result.as_ref().unwrap().done, vec!["line text set for GENAI-2248"]);
+    assert_eq!(line_text_now(&s).await.as_deref(), Some("Lagfæring á þjónustu"));
+}
+
+// catches: a stale line text recorded as failed instead of stale
+#[tokio::test(flavor = "current_thread")]
+async fn line_text_that_changed_since_the_audit_is_stale_not_failed() {
+    let s = state();
+    hour_block(&s, Some("GENAI-2248")).await;
+    let a = store(
+        &s,
+        vec![finding("short_text", json!([line_text(json!("gamall"), "nýr")]))],
+    )
+    .await;
+    let out = run(&s, a.id, items(&[a.findings[0].id])).await;
+    let f = &out.findings[0];
+    assert_eq!(f.status, FindingStatus::Stale);
+    assert_eq!(f.error.as_deref(), Some("changed since audit, ask in chat"));
+    assert_eq!(line_text_now(&s).await, None);
+}

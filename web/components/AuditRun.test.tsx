@@ -76,6 +76,12 @@ describe("describeStep", () => {
     expect(describeStep({ kind: "pin_hours", day: "2026-11-02", ticket: { ref: "key", key: "ABC-1" }, seconds: 5400 })).toBe(
       "Pin 1.5 h on ABC-1 for Mon 2 Nov",
     );
+    expect(describeStep({ kind: "line_text", day: "2026-11-20", ticket: { ref: "key", key: "GENAI-2248" }, was: null, text: "x" })).toBe(
+      "Set the Tempo text of GENAI-2248 on Fri 20 Nov",
+    );
+    expect(describeStep({ kind: "line_text", day: "2026-11-20", ticket: { ref: "created", step: 0 }, was: "a", text: "x" })).toBe(
+      "Set the Tempo text of the ticket from step 1 on Fri 20 Nov",
+    );
     expect(describeStep({ kind: "pin_hours", day: "2026-11-02", ticket: { ref: "key", key: "ABC-1" }, seconds: null })).toBe(
       "Remove the pin on ABC-1 for Mon 2 Nov",
     );

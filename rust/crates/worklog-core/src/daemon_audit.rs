@@ -208,7 +208,12 @@ async fn apply_finding(
     with_conn(state.clone(), move |c| match &failure {
         None => audit_store::record_outcome(c, id, FindingStatus::Applied, Some(&ctx.result), None),
         Some(e) => {
-            audit_store::record_outcome(c, id, FindingStatus::Failed, Some(&ctx.result), Some(e))
+            let status = if e == REASON_STALE {
+                FindingStatus::Stale
+            } else {
+                FindingStatus::Failed
+            };
+            audit_store::record_outcome(c, id, status, Some(&ctx.result), Some(e))
         }
     })
     .await?;

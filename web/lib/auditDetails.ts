@@ -2,7 +2,14 @@ import type { Finding } from "@/lib/audit_contract";
 import type { Block, TicketDetail } from "@/lib/types";
 
 export type TicketBrief = Pick<TicketDetail, "key" | "summary" | "status" | "status_category" | "updated">;
-export type AuditDetails = { blocks: Record<number, Block>; tickets: Record<string, TicketBrief> };
+export type AuditDetails = {
+  blocks: Record<number, Block>;
+  tickets: Record<string, TicketBrief>;
+  /** Current stored line text, by `lineTextKey(day, ticket)`; absent = not fetched. */
+  lineTexts: Record<string, string | null>;
+};
+
+export const lineTextKey = (day: string, ticket: string) => `${day}|${ticket}`;
 
 export const blockIdsOf = (f: Finding): number[] => [
   ...new Set([
@@ -12,7 +19,13 @@ export const blockIdsOf = (f: Finding): number[] => [
 ];
 
 export const proposedKeysOf = (f: Finding): string[] =>
-  f.steps.flatMap((s) => (s.kind === "assign" && s.ticket?.ref === "key" ? [s.ticket.key] : []));
+  f.steps.flatMap((s) =>
+    s.kind === "assign" && s.ticket?.ref === "key"
+      ? [s.ticket.key]
+      : s.kind === "line_text" && s.ticket.ref === "key"
+        ? [s.ticket.key]
+        : [],
+  );
 
 const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
 const day = (iso: string) => iso.slice(0, 10);

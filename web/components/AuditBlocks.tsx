@@ -12,6 +12,8 @@ export function Keyed({ text }: { text: string }): ReactNode {
   return text.split(KEY).map((part, i) => (i % 2 ? <span key={i} className="au-key">{part}</span> : part));
 }
 
+const FULL = { whiteSpace: "normal", overflowWrap: "anywhere" } as const;
+
 const COLUMNS = ["Time", "Length", "Ticket", "Text"] as const;
 const SHORT_MARK = (m: string) => (m.includes("Done") ? "Done before" : "No shared word");
 
@@ -75,7 +77,16 @@ function Row({ r, side, day, tickets }: { r: TRow; side: Side; day: string; tick
       </td>
       <td data-label="Text" {...c("text")}>
         {flag("text")}
-        {r.text ? <span className="au-tt" title={r.text}>{r.text}</span> : "—"}
+        {r.generated ? (
+          <span className="au-tn">generated text</span>
+        ) : r.text && r.fullText ? (
+          <span style={FULL}>{r.text}</span>
+        ) : r.text ? (
+          <span className="au-tt" title={r.text}>{r.text}</span>
+        ) : (
+          "—"
+        )}
+        {r.staleText && <span className="au-tag au-tag--warn">changed since audit</span>}
       </td>
     </tr>
   );

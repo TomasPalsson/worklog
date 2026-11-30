@@ -1,6 +1,6 @@
 // Before / After rows for one finding's table (spec 029 amendment 2026-11-28). Pure: no React.
 import type { BlockRef, Finding } from "./audit_contract";
-import { type AuditDetails, blockIdsOf, marksFor } from "./auditDetails";
+import { type AuditDetails, blockIdsOf, lineTextKey, marksFor } from "./auditDetails";
 import { formatDuration, formatRange } from "./format";
 
 export type Cells = { time: boolean; length: boolean; ticket: boolean; text: boolean };
@@ -15,6 +15,12 @@ export type TRow = {
   personal: boolean;
   marks: string[];
   changed: Cells;
+  /** A ticket-line text row: the text is shown in full, never clamped. */
+  fullText: boolean;
+  /** The ticket-line text is the generated one (no stored text). */
+  generated: boolean;
+  /** A line text that no longer matches what the audit saw. */
+  staleText: boolean;
 };
 
 const NONE: Cells = { time: false, length: false, ticket: false, text: false };
@@ -131,6 +137,9 @@ function display(r: Work, d: AuditDetails | null, day: string, changed: Cells): 
     personal: r.personal === true,
     marks: b && brief ? marksFor(b, brief, day) : [],
     changed,
+    fullText: false,
+    generated: false,
+    staleText: false,
   };
 }
 
@@ -144,6 +153,9 @@ const line = (ticket: string | null, length: string, text: string | null): TRow 
   personal: false,
   marks: [],
   changed: { time: false, length: true, ticket: false, text: false },
+  fullText: false,
+  generated: false,
+  staleText: false,
 });
 
 /** Rows for steps that touch no block: scale picks, pins, a ticket to create. */
@@ -168,6 +180,30 @@ function lineRows(f: Finding, scale: string[]): TRow[] {
   });
 }
 
+/** The ticket-line text rows (Before = what the audit saw, After = what apply sets); text is shown in full. */
+function textRows(f: Finding, d: AuditDetails | null, side: "before" | "after"): TRow[] {
+  return f.steps.flatMap((s): TRow[] => {
+    if (s.kind !== "line_text") return [];
+    const created = s.ticket.ref === "created" ? s.ticket.step : -1;
+    const ticket =
+      s.ticket.ref === "key" ? s.ticket.key : (f.result?.created_keys[f.steps.slice(0, created).filter((x) => x.kind === "create_ticket").length] ?? "New ticket");
+    const was = s.was ?? "";
+    const now = s.text.trim();
+    const changed = now !== was;
+    const text = side === "before" ? was : now;
+    const current = d?.lineTexts[lineTextKey(s.day, ticket)];
+    return [
+      {
+        ...line(ticket, "—", text || null),
+        changed: { time: false, length: false, ticket: false, text: changed },
+        fullText: true,
+        generated: text === "",
+        staleText: side === "before" && f.status === "open" && current !== undefined && current !== s.was,
+      },
+    ];
+  });
+}
+
 export function tableFor(f: Finding, d: AuditDetails | null, scale: string[] = []): { before: TRow[]; after: TRow[]; missing: boolean } {
   const base = origins(f, d);
   const next = simulate(f, base);
@@ -181,8 +217,8 @@ export function tableFor(f: Finding, d: AuditDetails | null, scale: string[] = [
     return c;
   });
   return {
-    before: base.map((r, i) => display(r, d, f.day, struck[i])),
-    after: [...next.map((r, i) => display(r, d, f.day, flags[i])), ...lineRows(f, scale)],
+    before: [...base.map((r, i) => display(r, d, f.day, struck[i])), ...textRows(f, d, "before")],
+    after: [...next.map((r, i) => display(r, d, f.day, flags[i])), ...lineRows(f, scale), ...textRows(f, d, "after")],
     missing: blockIdsOf(f).some((id) => !d?.blocks[id]),
   };
 }

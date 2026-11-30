@@ -129,6 +129,15 @@ pub enum Step {
         description: String,
         account_id: String,
     },
+    /// Sets the day's per-ticket line text (the text a sync sends). `was` is
+    /// the text when the audit was stored; apply refuses (stale) when the
+    /// current text differs. Blank `text` clears it back to the generated text.
+    LineText {
+        day: String,
+        ticket: TicketRef,
+        was: Option<String>,
+        text: String,
+    },
     /// Pins the Owner's ticked tickets (from `ApplyItem::scale_tickets`,
     /// each one of `candidates`) so the day totals `TARGET_DAY_SECONDS`.
     ScaleDay {

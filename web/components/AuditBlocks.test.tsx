@@ -70,6 +70,7 @@ const on = (id: number): BlockRef => ({ ref: "id", id });
 const details = (blocks: Block[] = [block()], tickets: TicketDetail[] = [ticket()]) => ({
   blocks: Object.fromEntries(blocks.map((b) => [b.id, b])),
   tickets: Object.fromEntries(tickets.map((t) => [t.key, t])),
+  lineTexts: {} as Record<string, string | null>,
 });
 const show = (f: Finding, d: ReturnType<typeof details> | null = details()) => render(<AuditRun audit={audit([f])} details={d} />);
 const table = (name: "Before" | "After") =>
@@ -250,6 +251,88 @@ describe("Before / After table (FR-21..25)", () => {
   it("keeps a ticket key in one nowrap span", () => {
     show(finding([]));
     expect(rowsOf("Before")[0][TICKET].querySelectorAll(".au-key")).toHaveLength(1);
+  });
+});
+
+describe("line text step (FR-26)", () => {
+  const LONG = "Lagaði innskráningu og uppfærði þýðingar fyrir greiðsluskjáinn og prófaði ferlið frá enda til enda með viðskiptavini";
+  const lineText = (was: string | null, text: string): Step => ({ kind: "line_text", day: "2026-11-02", ticket: { ref: "key", key: "ABC-1" }, was, text });
+  const lineFinding = (was: string | null, text: string) => finding([lineText(was, text)], { check: "short_text", expect: [] });
+  const lineDetails = (current?: string | null) => ({ ...details([], [ticket()]), lineTexts: (current === undefined ? {} : { "2026-11-02|ABC-1": current }) as Record<string, string | null> });
+
+  it("shows a ticket-line row in Before and After: key, was, new text, both in full", () => {
+    show(lineFinding("stutt", LONG), lineDetails());
+    const [before] = rowsOf("Before");
+    const [after] = rowsOf("After");
+    expect(before[TICKET].querySelector(".au-key")?.textContent).toBe("ABC-1");
+    expect(before[TEXT].textContent).toBe("stutt");
+    expect(after[TEXT].textContent).toBe(`changed: ${LONG}`); // catches a truncated or missing After text
+    expect(after[TEXT].querySelector(".au-tt")).toBeNull(); // catches the 2-line clamp class
+    expect(before[TEXT].className).toBe("au-old");
+    expect(after[TEXT].className).toBe("au-chg");
+    expect(after[TICKET].className).toBe("au-same"); // only the text changes
+  });
+
+  it("shows a muted 'generated text' when there was no text, and when the new text is blank", () => {
+    const { unmount } = show(lineFinding(null, "Nýr texti"), lineDetails());
+    expect(rowsOf("Before")[0][TEXT].textContent).toBe("generated text");
+    expect(rowsOf("Before")[0][TEXT].querySelector(".au-tn")).not.toBeNull();
+    unmount();
+    show(lineFinding("gamall", "  "), lineDetails());
+    expect(rowsOf("After")[0][TEXT].textContent).toBe("changed: generated text");
+  });
+
+  it("does not highlight when the new text equals the old", () => {
+    // catches: always marking changed
+    show(lineFinding("sami texti", "sami texti"), lineDetails());
+    expect(rowsOf("Before")[0][TEXT].className).toBe("au-same");
+    expect(rowsOf("After")[0][TEXT].className).toBe("au-same");
+  });
+
+  it("tags an open finding whose current text differs from was, and only then", () => {
+    const { unmount } = show(lineFinding("gamall", "nýr"), lineDetails("annar texti"));
+    expect(rowsOf("Before")[0][TEXT].textContent).toContain("changed since audit");
+    unmount();
+    // catches: comparing None with "" as different, and tagging when nothing was fetched
+    for (const d of [lineDetails("gamall"), lineDetails(), null]) {
+      const r = show(lineFinding("gamall", "nýr"), d);
+      expect(rowsOf("Before")[0][TEXT].textContent).not.toContain("changed since audit");
+      r.unmount();
+    }
+    const r = show(lineFinding(null, "nýr"), lineDetails(null));
+    expect(rowsOf("Before")[0][TEXT].textContent).not.toContain("changed since audit");
+    r.unmount();
+    show(lineFinding(null, "nýr"), lineDetails("hand"));
+    expect(rowsOf("Before")[0][TEXT].textContent).toContain("changed since audit");
+  });
+
+  it("does not tag a finding that is no longer open", () => {
+    show({ ...lineFinding("gamall", "nýr"), status: "applied" }, lineDetails("nýr"));
+    expect(rowsOf("Before")[0][TEXT].textContent).not.toContain("changed since audit");
+  });
+});
+
+describe("line text fetches", () => {
+  const f = (day: string) => finding([{ kind: "line_text", day, ticket: { ref: "key", key: "ABC-1" }, was: "x", text: "y" }], { expect: [], day });
+
+  it("fetches each day's Tempo lines once and keeps only the text per ticket", async () => {
+    callImpl.mockImplementation(async (_m, path) => {
+      if (path === "/tempo/lines/2026-11-02") return [{ jira_issue: "ABC-1", text: "x", fallback_text: "zzz" }, { jira_issue: "ABC-2", text: null }];
+      return ticket();
+    });
+    const d = await loadAuditDetails(audit([f("2026-11-02"), { ...f("2026-11-02"), id: 2 }]));
+    const lines = callImpl.mock.calls.map((c) => c[1]).filter((p) => String(p).startsWith("/tempo/lines"));
+    expect(lines).toEqual(["/tempo/lines/2026-11-02"]);
+    expect(d.lineTexts).toEqual({ "2026-11-02|ABC-1": "x", "2026-11-02|ABC-2": null });
+  });
+
+  it("survives a failed lines fetch with no lineTexts for that day", async () => {
+    callImpl.mockImplementation(async (_m, path) => {
+      if (String(path).startsWith("/tempo/lines")) throw new realDaemon.DaemonError("boom", 500);
+      return ticket();
+    });
+    const d = await loadAuditDetails(audit([f("2026-11-02")]));
+    expect(d.lineTexts).toEqual({});
   });
 });
 

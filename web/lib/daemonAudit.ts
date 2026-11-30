@@ -1,7 +1,8 @@
 import type { ApplyBody, Audit, AuditListItem, Finding } from "./audit_contract";
-import { type AuditDetails, blockIdsOf, proposedKeysOf } from "./auditDetails";
+import { type AuditDetails, blockIdsOf, lineTextKey, proposedKeysOf } from "./auditDetails";
 import { call, loadDaySummary } from "./daemon";
 import { detail } from "./daemonHub";
+import { tempoLines } from "./daemonTempoLines";
 
 export async function fetchAudits(): Promise<AuditListItem[]> {
   return call("GET", "/audit/runs");
@@ -27,6 +28,13 @@ export async function loadAuditDetails(audit: Audit): Promise<AuditDetails> {
     if (r.status === "rejected") console.error("Audit: day fetch failed", r.reason);
     else for (const b of r.value.blocks ?? []) blocks[b.id] = b;
   }
+  const lineTexts: AuditDetails["lineTexts"] = {};
+  const lineDays = [...new Set(audit.findings.filter((f) => f.steps.some((s) => s.kind === "line_text")).map((f) => f.day))];
+  const lines = await Promise.allSettled(lineDays.map((d) => tempoLines(d)));
+  lines.forEach((r, i) => {
+    if (r.status === "rejected") console.error("Audit: tempo lines fetch failed", r.reason);
+    else for (const l of r.value) lineTexts[lineTextKey(lineDays[i], l.jira_issue)] = l.text;
+  });
   const keys = new Set<string>();
   for (const f of audit.findings) {
     for (const id of blockIdsOf(f)) if (blocks[id]?.jira_issue) keys.add(blocks[id].jira_issue as string);
@@ -42,5 +50,5 @@ export async function loadAuditDetails(audit: Audit): Promise<AuditDetails> {
     }
     else console.error("Audit: ticket fetch failed", r.reason);
   });
-  return { blocks, tickets };
+  return { blocks, tickets, lineTexts };
 }

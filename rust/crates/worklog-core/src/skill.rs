@@ -361,6 +361,8 @@ mod tests {
             "git",
             "Útseld vinna",
             "0,5h",
+            "line_text",
+            "/tempo/lines/<D>",
         ] {
             assert!(audit.contains(rule), "audit.md missing {rule:?}");
         }

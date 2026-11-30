@@ -66,6 +66,7 @@ export type Step =
   | { kind: "personal"; block: BlockRef; is_personal: boolean }
   | { kind: "pin_hours"; day: string; ticket: TicketRef; seconds: number | null }
   | { kind: "create_ticket"; summary: string; description: string; account_id: string }
+  | { kind: "line_text"; day: string; ticket: TicketRef; was: string | null; text: string }
   | { kind: "scale_day"; day: string; candidates: string[] };
 
 export interface BlockFingerprint {

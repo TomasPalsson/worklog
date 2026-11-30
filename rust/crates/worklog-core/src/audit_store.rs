@@ -82,7 +82,9 @@ fn validate_finding(finding: &NewFinding) -> Result<()> {
             | Step::Duration { block, .. }
             | Step::Describe { block, .. }
             | Step::Personal { block, .. } => check_block_ref(steps, index, block)?,
-            Step::PinHours { ticket, .. } => check_ticket_ref(steps, index, ticket)?,
+            Step::PinHours { ticket, .. } | Step::LineText { ticket, .. } => {
+                check_ticket_ref(steps, index, ticket)?
+            }
             Step::CreateTicket { .. } | Step::ScaleDay { .. } => {}
         }
     }

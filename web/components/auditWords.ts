@@ -66,6 +66,8 @@ export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerpri
       return s.seconds === null
         ? `Remove the pin on ${ticket(s.ticket)} for ${shortDay(s.day)}`
         : `Pin ${hours(s.seconds)} h on ${ticket(s.ticket)} for ${shortDay(s.day)}`;
+    case "line_text":
+      return `Set the Tempo text of ${ticket(s.ticket)} on ${shortDay(s.day)}`;
     case "create_ticket":
       return `Create ticket “${s.summary}”`;
     case "scale_day":

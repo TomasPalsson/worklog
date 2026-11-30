@@ -625,3 +625,124 @@ fn apply_keeps_tempo_id() {
         );
     }
 }
+
+fn line_text_step(was: Option<&str>, text: &str) -> Step {
+    Step::LineText {
+        day: DAY.to_string(),
+        ticket: key("GENAI-2248"),
+        was: was.map(str::to_string),
+        text: text.to_string(),
+    }
+}
+
+fn stored_text(conn: &Connection) -> Option<String> {
+    let k = TempoLineKey {
+        day: DAY.to_string(),
+        jira_issue: "GENAI-2248".to_string(),
+    };
+    crate::tempo_lines::line_for(conn, &k)
+        .unwrap()
+        .unwrap()
+        .text
+}
+
+fn set_line_text(conn: &Connection, text: &str) {
+    crate::tempo_lines::set_text(
+        conn,
+        &crate::tempo_line_contract::SetTempoLineText {
+            day: DAY.to_string(),
+            jira_issue: "GENAI-2248".to_string(),
+            text: text.to_string(),
+        },
+    )
+    .unwrap();
+}
+
+#[test]
+fn line_text_sets_text_when_was_matches_none() {
+    // catches: None treated as "differs" from an unset line
+    let conn = db::open_memory().unwrap();
+    hour_block(&conn, Some("GENAI-2248"));
+    let mut ctx = ApplyCtx::default();
+    run(
+        &conn,
+        &mut ctx,
+        0,
+        &line_text_step(None, "Lagfæring á þjónustu"),
+    )
+    .unwrap();
+    assert_eq!(stored_text(&conn).as_deref(), Some("Lagfæring á þjónustu"));
+    assert_eq!(ctx.result.done, vec!["line text set for GENAI-2248"]);
+}
+
+#[test]
+fn line_text_sets_text_when_was_matches_current() {
+    let conn = db::open_memory().unwrap();
+    hour_block(&conn, Some("GENAI-2248"));
+    set_line_text(&conn, "gamli textinn");
+    let mut ctx = ApplyCtx::default();
+    run(
+        &conn,
+        &mut ctx,
+        0,
+        &line_text_step(Some("gamli textinn"), "nýi textinn"),
+    )
+    .unwrap();
+    assert_eq!(stored_text(&conn).as_deref(), Some("nýi textinn"));
+}
+
+#[test]
+fn line_text_is_stale_when_text_differs_and_writes_nothing() {
+    // catches: no stale check; a trimmed/case-insensitive compare
+    let conn = db::open_memory().unwrap();
+    hour_block(&conn, Some("GENAI-2248"));
+    set_line_text(&conn, "Gamli textinn");
+    for was in [Some("gamli textinn"), Some("Gamli textinn."), None] {
+        let mut ctx = ApplyCtx::default();
+        let err = run(&conn, &mut ctx, 0, &line_text_step(was, "nýr")).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            crate::audit_contract::REASON_STALE,
+            "{was:?}"
+        );
+        assert_eq!(stored_text(&conn).as_deref(), Some("Gamli textinn"));
+    }
+}
+
+#[test]
+fn line_text_is_stale_when_audit_saw_text_but_line_has_none() {
+    // catches: Some(was) vs None current treated as equal
+    let conn = db::open_memory().unwrap();
+    hour_block(&conn, Some("GENAI-2248"));
+    let mut ctx = ApplyCtx::default();
+    let err = run(&conn, &mut ctx, 0, &line_text_step(Some("x"), "nýr")).unwrap_err();
+    assert_eq!(err.to_string(), crate::audit_contract::REASON_STALE);
+    assert_eq!(stored_text(&conn), None);
+}
+
+#[test]
+fn line_text_with_no_blocks_for_the_ticket_fails() {
+    // catches: swallowing the Ok(None) from set_text
+    let conn = db::open_memory().unwrap();
+    hour_block(&conn, Some("GENAI-1"));
+    let mut ctx = ApplyCtx::default();
+    let err = run(&conn, &mut ctx, 0, &line_text_step(None, "x")).unwrap_err();
+    assert_eq!(err.to_string(), "no blocks for GENAI-2248 on 2026-11-02");
+    assert!(ctx.result.done.is_empty());
+}
+
+#[test]
+fn line_text_blank_clears_back_to_generated() {
+    let conn = db::open_memory().unwrap();
+    hour_block(&conn, Some("GENAI-2248"));
+    set_line_text(&conn, "handskrifað");
+    let mut ctx = ApplyCtx::default();
+    run(
+        &conn,
+        &mut ctx,
+        0,
+        &line_text_step(Some("handskrifað"), "  "),
+    )
+    .unwrap();
+    assert_eq!(stored_text(&conn), None);
+}

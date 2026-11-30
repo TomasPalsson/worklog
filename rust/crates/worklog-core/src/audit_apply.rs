@@ -9,11 +9,11 @@ use rusqlite::Connection;
 
 use crate::audit_contract::{
     ApplyResult, BlockFingerprint, BlockRef, Step, TicketRef, HALF_HOUR_SECONDS, REASON_DAY_FULL,
-    REASON_NO_TICKETS, TARGET_DAY_SECONDS,
+    REASON_NO_TICKETS, REASON_STALE, TARGET_DAY_SECONDS,
 };
 use crate::block_service;
 use crate::repo;
-use crate::tempo_line_contract::SetTempoLineHours;
+use crate::tempo_line_contract::{SetTempoLineHours, SetTempoLineText, TempoLineKey};
 use crate::tempo_lines;
 
 /// What earlier steps of one finding produced, for later steps to name.
@@ -184,6 +184,32 @@ pub fn run_step(
                 Some(s) => format!("{key} on {day} pinned to {} min", s / 60),
                 None => format!("{key} on {day} unpinned"),
             }
+        }
+        Step::LineText {
+            day,
+            ticket,
+            was,
+            text,
+        } => {
+            let key = ticket_key(ctx, ticket)?;
+            let line_key = TempoLineKey {
+                day: day.clone(),
+                jira_issue: key.clone(),
+            };
+            if let Some(line) = tempo_lines::line_for(conn, &line_key)? {
+                if line.text != *was {
+                    bail!(REASON_STALE);
+                }
+            }
+            let body = SetTempoLineText {
+                day: day.clone(),
+                jira_issue: key.clone(),
+                text: text.clone(),
+            };
+            if tempo_lines::set_text(conn, &body)?.is_none() {
+                bail!("no blocks for {key} on {day}");
+            }
+            format!("line text set for {key}")
         }
         Step::ScaleDay { day, candidates } => {
             if let Some(stray) = scale_tickets.iter().find(|t| !candidates.contains(t)) {

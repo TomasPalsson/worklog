@@ -45,16 +45,16 @@ An audit never runs collect, infer, estimate or sync, and never uses `worklog da
 | id | Flags | Threshold / rule | Steps |
 |----|-------|------------------|-------|
 | `wrong_ticket` | work on a ticket about something else | session/commit topic differs from ticket summary | assign, create ticket |
-| `text_mismatch` | line text does not match ticket or work | text names work the evidence does not show | describe |
+| `text_mismatch` | line text does not match ticket or work | text names work the evidence does not show | line_text |
 | `ignored_folder_leak` | work from an ignored folder on the timesheet | block whose events are mostly from an ignored folder | personal, split |
 | `day_not_8h` | workday whose Tempo lines are not 8h | not 8h on Mon-Fri | scale day |
 | `big_unassigned` | work block with no ticket | 60 min or more | assign, split |
 | `mixed_block` | one block holding several jobs | 2 or more projects/sessions, each 15 min or more | split, assign |
-| `weird_text` | broken, vague or ticket-title-copy text | judgement; quote it | describe |
-| `other_customer_text` | text naming a different customer than the ticket's | any other customer name | describe, assign |
-| `short_text` | text too short for an invoice | one word or fewer than 10 letters | describe |
-| `internal_leak_text` | internal words in customer text | "Claude", tool names, chat paste, emoji, secrets | describe |
-| `not_icelandic` | text not in Icelandic | judgement | describe |
+| `weird_text` | broken, vague or ticket-title-copy text | judgement; quote it | line_text |
+| `other_customer_text` | text naming a different customer than the ticket's | any other customer name | line_text, assign |
+| `short_text` | text too short for an invoice | one word or fewer than 10 letters | line_text |
+| `internal_leak_text` | internal words in customer text | "Claude", tool names, chat paste, emoji, secrets | line_text |
+| `not_icelandic` | text not in Icelandic | judgement | line_text |
 | `done_ticket` | hours on a ticket closed earlier | Done 1 day or more before the work | assign, create ticket |
 | `account_folder_mismatch` | ticket's customer differs from the folder's customer | customer names differ | assign |
 | `over_estimate` | ticket far over its estimate | over 150% of estimate | none (info) |
@@ -87,6 +87,7 @@ An audit never runs collect, infer, estimate or sync, and never uses `worklog da
 - `steps` (empty = information only), run in order, first failure stops the finding:
   - `assign` `{block, ticket|null}`, `split` `{block, first_minutes}`, `duration` `{block, minutes}`, `describe` `{block, description}`, `personal` `{block, is_personal}`
   - `pin_hours` `{day, ticket, seconds|null}`: seconds a multiple of 1800, at least 1800
+  - `line_text` `{day, ticket, was, text}`: sets the day's Tempo text for one ticket. The six text checks (`text_mismatch`, `weird_text`, `other_customer_text`, `short_text`, `internal_leak_text`, `not_icelandic`) use it. Fill `was` exactly from the `text` field of `curl -s http://127.0.0.1:9323/tempo/lines/<D>` for that ticket (`null` when it is null); apply marks the finding stale when the text differs. A blank `text` goes back to the generated text. It only changes worklog, never Tempo
   - `create_ticket` `{summary, description, account_id}`
   - `scale_day` `{day, candidates: [keys]}`: the Owner ticks the tickets on the page; the total is 28800 s
   - block: `{"ref":"id","id":N}`, or `{"ref":"split_head","step":I}` / `{"ref":"split_tail","step":I}` for a half made by step I (0-based, earlier)

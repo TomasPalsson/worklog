@@ -355,3 +355,26 @@ fn outcome_is_recorded_and_read_back() {
     let again = get_audit(&conn, audit.id).unwrap().unwrap();
     assert_eq!(again.findings[1].status, FindingStatus::Stale);
 }
+
+#[test]
+fn line_text_created_reference_must_point_to_an_earlier_create_ticket() {
+    let conn = db::open_memory().unwrap();
+    let ok = |steps| create_audit(&conn, &one_finding(steps)).is_ok();
+    let text = |ticket| Step::LineText {
+        day: "2026-11-02".to_string(),
+        ticket,
+        was: None,
+        text: "Leiðrétt".to_string(),
+    };
+    let created = |step| TicketRef::Created { step };
+    assert!(ok(vec![create_ticket(), text(created(0))]));
+    // catches: line_text left out of the reference check
+    assert!(!ok(vec![text(created(0))]));
+    // catches: `>` instead of `>=` (a step pointing at itself)
+    assert!(!ok(vec![create_ticket(), text(created(1))]));
+    // catches: kind not checked (a split is not a created ticket)
+    assert!(!ok(vec![split(block(1)), text(created(0))]));
+    assert!(ok(vec![text(TicketRef::Key {
+        key: "GENAI-2248".to_string()
+    })]));
+}
