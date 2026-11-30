@@ -39,6 +39,7 @@ An audit never runs collect, infer, estimate or sync, and never uses `worklog da
 - A workday under 8h gets a `scale_day` finding (the Owner ticks the tickets).
 - Billable target is 70%, judged by the ticket's Tempo account: customer accounts and "Útseld vinna" are billable; `APRO-*` and [O]/[S]/[P]/[T] are not. Mirres is not reachable. Put the per-day numbers in `summary`.
 - Customer text is Icelandic and shown as typed.
+- Never mention an ignored project (`worklog tag list`, e.g. Vitinn UI) in any text you write, in proposed texts or in what you tell the Owner; its work is not on the timesheet.
 
 ## The 21 checks
 
@@ -53,7 +54,7 @@ An audit never runs collect, infer, estimate or sync, and never uses `worklog da
 | `weird_text` | broken, vague or ticket-title-copy text | judgement; quote it | line_text |
 | `other_customer_text` | text naming a different customer than the ticket's | any other customer name | line_text, assign |
 | `short_text` | text too short for an invoice | one word or fewer than 10 letters | line_text |
-| `internal_leak_text` | internal words in customer text | "Claude", tool names, chat paste, emoji, secrets | line_text |
+| `internal_leak_text` | internal words in customer text | "Claude", tool names, chat paste, emoji, secrets, or the name of an ignored project (e.g. "Vitinn UI") | line_text |
 | `not_icelandic` | text not in Icelandic | judgement | line_text |
 | `done_ticket` | hours on a ticket closed earlier | Done 1 day or more before the work | assign, create ticket |
 | `account_folder_mismatch` | ticket's customer differs from the folder's customer | customer names differ | assign |
