@@ -95,4 +95,5 @@ An audit never runs collect, infer, estimate or sync, and never uses `worklog da
   - block: `{"ref":"id","id":N}`, or `{"ref":"split_head","step":I}` / `{"ref":"split_tail","step":I}` for a half made by step I (0-based, earlier)
   - ticket: `{"ref":"key","key":"K-1"}` or `{"ref":"created","step":I}` for an earlier `create_ticket`
 - No delete step: a block that should not be billed becomes personal.
+- A split copies the old block's description to both parts: always add a `describe` step for every part that changes ticket, in Icelandic, from the evidence for that part.
 - Never invent evidence. Information-only checks (`over_estimate`, `jira_time_elsewhere`, `odd_hours`) get empty `steps`.
