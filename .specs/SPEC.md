@@ -4,6 +4,36 @@
 
 | Key | Given / When / Then | Proven by | Source |
 |-----|---------------------|-----------|--------|
+| audit/applied-result | Given an applied finding, when the page re-renders, then its done lines, new keys and new block ids show | applied_result_renders | 2026-12-01-029-worklog-audit |
+| audit/apply-once | Given an applied finding, when apply runs again, then nothing changes | second_apply_changes_nothing | 2026-12-01-029-worklog-audit |
+| audit/approve-all | Given open findings, when the Owner presses "Apply approved" with one box unticked, then only the ticked ones apply | apply_sends_ticked_only | 2026-12-01-029-worklog-audit |
+| audit/before-after | Given assign and split steps, when shown, then the old ticket is struck through beside the new one, and a split shows both new lengths | before_after_diff | 2026-12-01-029-worklog-audit |
+| audit/billable-pct | Given an audit summary, when the run page shows, then billable % per day and for the period show against 70% | billable_pct_renders | 2026-12-01-029-worklog-audit |
+| audit/block-detail | Given a finding touching block 42183, when shown, then its time, length, folder, ticket + title + status, text, sources, Tempo state and personal flag show | block_detail_rows | 2026-12-01-029-worklog-audit |
+| audit/created-ticket-ref | Given a create-then-assign finding, when applied, then the new ticket is the one assigned | created_ticket_ref_resolves | 2026-12-01-029-worklog-audit |
+| audit/history | Given two stored audits, when the list is read, then both show newest first | list_newest_first, audit_list_renders | 2026-12-01-029-worklog-audit |
+| audit/line-text | Given a line_text step, when applied, then the ticket's line text for that day is the new text | line_text_sets_text | 2026-12-01-029-worklog-audit |
+| audit/line-text-stale | Given a line_text step whose `was` differs from the current text, when applied, then the finding is stale and the text is unchanged | line_text_stale | 2026-12-01-029-worklog-audit |
+| audit/line-text-table | Given a line_text finding, when shown, then a Before/After row shows the old text struck and the new text highlighted | line_text_before_after | 2026-12-01-029-worklog-audit |
+| audit/mismatch-marks | Given a Done-before ticket or a title sharing no word with the text/folder, when shown, then the block is marked | mismatch_marks | 2026-12-01-029-worklog-audit |
+| audit/never-touches-tempo | Given a synced block in a finding, when the finding is applied, then its Tempo id is unchanged and nothing is sent to Tempo | apply_keeps_tempo_id, apply_route_never_syncs | 2026-12-01-029-worklog-audit |
+| audit/note | Given a finding, when the Owner writes a note and reloads, then the note is still there | set_note_persists, note_saves_on_blur | 2026-12-01-029-worklog-audit |
+| audit/note-blocks-apply | Given a finding with a note, when apply runs, then it is not applied and stays open | noted_finding_skipped | 2026-12-01-029-worklog-audit |
+| audit/one-apply-at-a-time | Given an apply running for an audit, when a second apply of it arrives, then it is refused | concurrent_apply_refused | 2026-12-01-029-worklog-audit |
+| audit/open-day | Given a block row, when shown, then it links to that block in the day view | open_day_link | 2026-12-01-029-worklog-audit |
+| audit/page-shows | Given a stored audit, when the Owner opens it, then findings show by day with check, evidence and steps in plain words | audit_run_renders_by_day | 2026-12-01-029-worklog-audit |
+| audit/partial-failure | Given a finding whose second step fails, when apply runs, then it shows failed with the error, keeps step 1's result, and other findings apply | failing_step_stops_finding_only | 2026-12-01-029-worklog-audit |
+| audit/problem-line | Given a finding, when the run page shows it, then a plain "what's wrong" line comes first, set apart | problem_line_first | 2026-12-01-029-worklog-audit |
+| audit/read-back | Given findings with notes, when the assistant reads the audit, then it sees each note and status | audit_show_notes | 2026-12-01-029-worklog-audit |
+| audit/scale-day | Given a 5,5h day with A 2h and B 1h ticked, when the scale finding applies, then pins total 8h in half hours | scale_pins_to_8h, scale_ticks_sent | 2026-12-01-029-worklog-audit |
+| audit/skill-checks | Given the audit reference, when read, then it names all 21 check ids and the sources | audit_reference_lists_checks | 2026-12-01-029-worklog-audit |
+| audit/skill-routing | Given the skill, when the Owner says "check last week" or "check November", then it routes to the audit procedure with month = 20th–19th | skill_routes_audit_phrases | 2026-12-01-029-worklog-audit |
+| audit/split-ref | Given a split-then-assign-tail finding, when applied, then the tail is the block assigned | split_tail_ref_resolves | 2026-12-01-029-worklog-audit |
+| audit/stale | Given a finding whose block changed, when apply runs, then nothing in it applies and it shows stale | stale_block_refused | 2026-12-01-029-worklog-audit |
+| audit/store | Given an assistant-written audit, when it is stored, then reading it back returns the same period, summary and findings | create_then_get_round_trips, post_audit_returns_id | 2026-12-01-029-worklog-audit |
+| audit/store-validates | Given an audit with an unknown check id or a forward step reference, when stored, then it is refused whole with the reason | bad_audit_refused | 2026-12-01-029-worklog-audit |
+| audit/update-finding | Given an open finding with a note, when the assistant replaces it, then the page shows the new steps and the same note | update_finding_keeps_note | 2026-12-01-029-worklog-audit |
+| audit/update-refused | Given an applied finding, when the assistant tries to replace it, then it is refused with the reason and unchanged | update_applied_refused | 2026-12-01-029-worklog-audit |
 | blocks/menu-day-page-only | Given a card rendered with hideTicketing, when right-clicked, then no block menu opens | BlockCard.test no-menu-when-hideTicketing | 2026-10-16-026-block-right-click-menu |
 | blocks/menu-delete | Given the menu, when Delete is picked, then deleteBlock runs and a toast offers Undo; on a synced or exported block Delete is disabled with its tooltip | BlockContextMenu.test delete-with-undo, delete-disabled-synced | 2026-10-16-026-block-right-click-menu |
 | blocks/menu-keyboard | Given a focused card, when ContextMenu or Shift+F10 is pressed, then the menu opens; Esc closes it and focus returns to the card | BlockContextMenu.test keyboard | 2026-10-16-026-block-right-click-menu |
@@ -29,6 +59,8 @@
 | line-text/own-customer-only | Given a Sjúkra ticket line naming VÍS and BYKO, when it is written, then it is rejected and re-asked | foreign_customers_on_ticket_line | 2026-10-20-028-customer-safe-tempo-descriptions |
 | line-text/prompt-rules | Given the Icelandic system prompt, when it is read, then it states the four new rules | prompt_states_customer_safe_rules | 2026-10-20-028-customer-safe-tempo-descriptions |
 | line-text/reask-names-rule | Given a rejected reply, when the writer re-asks, then the message names the broken rule | reask_message_names_rule | 2026-10-20-028-customer-safe-tempo-descriptions |
+| lines/absence-exact | Given an absence ticket, when 7,85 h is pinned, then it is stored; a work ticket with 7,85 h is refused | pin_hours_takes_exact_hours_only_on_absence_tickets | 2026-12-01-029-worklog-audit |
+| lines/absence-migration | Given a v21 database with line texts and pins, when it migrates, then every row is kept and the new rule applies | migrate_v22_keeps_tempo_line_rows | 2026-12-01-029-worklog-audit |
 | skill/pin-hours-recipe | Given the Owner says "put 0,5h / 1h on this ticket" in a Claude Code session, when Claude follows the worklog skill, then it runs `worklog ticket hours <KEY> <hours>` with no confirm, using the session's ticket when none is named | skill_mentions_ticket_hours (grep) | 2026-10-15-025-pin-ticket-hours |
 | tempo-lines/apro-floor-kept | Given an APRÓ line (Mirres customer "APRÓ ehf." or account key `APRO-*`) with under 15 min tracked, when the day's Tempo lines are built, then its `union_seconds` and `effective_seconds` stay 0, and every line with ≥15 min rounds exactly as before (must never break) | apro_line_under_15_min_still_rounds_to_zero, lines_over_15_min_round_as_before | 2026-10-15-025-pin-ticket-hours |
 | tempo-lines/billable-never-down | Given a non-APRÓ line (any other Mirres customer, or no Mirres data) with 1–899 s tracked, when the day's Tempo lines are built, then `union_seconds` and `effective_seconds` are 1800, never 0 | billable_line_under_15_min_rounds_up_to_half_hour, line_without_mirres_counts_as_billable, apro_vitinn_project_under_other_customer_is_billable | 2026-10-15-025-pin-ticket-hours |
