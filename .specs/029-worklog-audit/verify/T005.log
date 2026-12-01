@@ -1,0 +1,77 @@
+bun test v1.2.4 (fd9a5ea6)
+
+app/actions-audit.test.ts:
+(pass) saveAuditNote > POSTs the note to the finding's note route and revalidates the audit pages [0.61ms]
+(pass) saveAuditNote > sends Icelandic text exactly as typed (catches trim/ascii-fold) [0.03ms]
+(pass) saveAuditNote > sends null for an empty box so the note clears (catches sending "") [0.03ms]
+(pass) saveAuditNote > rejects finding id 0 without calling the daemon [0.14ms]
+(pass) saveAuditNote > rejects finding id -1 without calling the daemon
+(pass) saveAuditNote > rejects finding id 1.5 without calling the daemon
+(pass) saveAuditNote > rejects finding id NaN without calling the daemon
+(pass) saveAuditNote > returns the daemon error instead of swallowing it, and does not revalidate [0.11ms]
+(pass) saveAuditNote > reports a revalidation failure after a successful write [0.03ms]
+
+components/AuditRun.test.tsx:
+(pass) describeStep > words each step kind [0.87ms]
+(pass) describeStep > names the block time from expect, in local HH:MM–HH:MM [0.07ms]
+(pass) describeStep > leaves the time out when expect has no fingerprint for that block [0.01ms]
+(pass) describeStep > words split halves as first/second part of the split block [0.04ms]
+(pass) AuditRun > groups findings under their day, in day order [15.19ms]
+(pass) AuditRun > shows check, evidence, steps in words and the status chip [2.43ms]
+(pass) AuditRun > shows the failure message of a failed finding [1.36ms]
+(pass) AuditRun > shows an empty state when the audit found nothing [0.63ms]
+(pass) AuditRun > preloads the stored note behind an Edit button [5.14ms]
+(pass) AuditRun > saves the typed note on blur, Icelandic untouched [7.26ms]
+(pass) AuditRun > does not save when the note is unchanged (catches save-on-every-blur) [3.09ms]
+(pass) AuditRun > saves an emptied box so the note can be cleared [5.36ms]
+(pass) AuditRun > shows the error when saving fails (catches swallowed error) [7.61ms]
+Audit: fetch failed 80 |   return text.length > 0 ? (JSON.parse(text) as T) : ({} as T);
+81 | }
+82 | 
+83 | export class DaemonError extends Error {
+84 |   constructor(message: string, public readonly status: number) {
+85 |     super(message);
+         ^
+DaemonError: daemon request timed out
+ status: 0,
+
+      at new DaemonError (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:85:5)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditRun.test.tsx:203:13)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditRun.test.tsx:202:37)
+      at fetchAudit (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:8:34)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/app/audit/[id]/page.tsx:19:19)
+
+(pass) audit run page > shows the daemon error text and a retry link, not a 404 [4.02ms]
+(pass) audit run page > is a 404 only when the daemon says the audit is unknown [0.23ms]
+(pass) audit run page > renders the audit when the daemon answers [2.11ms]
+(pass) step references > count from 1 like the numbered list, also when the split's block is unknown (no step ?)
+(pass) note save state > shows Saving… while the save runs, then Saved beside the collapsed note [6.26ms]
+(pass) note save state > clears Saved after 2 s [4.56ms]
+(pass) note save state > shows nothing on a blur with unchanged text [1.83ms]
+(pass) note save state > does not claim Saved when the save failed [3.76ms]
+(pass) labels and groups > labels Evidence and Fix groups, and counts findings per day with the singular [1.80ms]
+(pass) labels and groups > falls back to the raw id for an unknown check [0.87ms]
+(pass) AuditList > says '1 finding' not '1 findings' [2.48ms]
+(pass) AuditList > offers Retry when the daemon is unreachable [0.52ms]
+(pass) audit run page header > shows one date when start equals end, and the counts line [2.07ms]
+(pass) audit run page header > shows the range for a week and the singular count [1.61ms]
+(pass) period and status words > writes the list period in the short day format [0.98ms]
+(pass) period and status words > gives every status, open included, a sentence-case word and an icon or dot [1.48ms]
+(pass) period and status words > shows the note-save error with an icon [4.50ms]
+(pass) collapsed note > is collapsed by default: no textarea, an Add note button [1.46ms]
+(pass) collapsed note > opens on click, keeps the label pairing and saves on blur [2.62ms]
+(pass) collapsed note > shows an existing note as a one-line preview with Edit note [0.98ms]
+(pass) collapsed note > collapses again when blurred empty with nothing saved [948.72ms]
+(pass) collapsed note > Retry re-sends the typed text after a failed save [59.49ms]
+(pass) collapsed note > keeps the check id out of sight but in the title and as screen-reader text [2.27ms]
+(pass) collapsed note > keeps Saved visible beside the preview after a non-empty save collapses the note [5.62ms]
+(pass) collapsed note > stays open with the error when the save fails (no collapse) [9.92ms]
+(pass) step sentences with and without a time > drops the block id when the range is known, keeps it otherwise [0.21ms]
+(pass) list period kind > writes the kind as words, not the raw id [13.00ms]
+(pass) list row dates > shows the period and the created date so equal counts differ [3.88ms]
+
+ 50 pass
+ 0 fail
+ 109 expect() calls
+Ran 50 tests across 2 files. [1336.00ms]
+$ tsc --noEmit

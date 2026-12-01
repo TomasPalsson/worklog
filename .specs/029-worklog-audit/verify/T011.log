@@ -1,0 +1,298 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_core-5f98b59a3618f7a2)
+
+running 79 tests
+test audit_apply::tests::changed_ticket_is_stale ... ok
+test audit_apply::tests::cleared_ticket_is_stale ... ok
+test audit_apply::tests::changed_start_is_stale ... ok
+test audit_apply::tests::created_ref_without_a_created_ticket_fails_and_leaves_the_block ... ok
+test audit_apply::tests::create_ticket_is_not_run_here ... ok
+test audit_apply::tests::changed_end_is_stale ... ok
+test audit_apply::tests::empty_expect_is_fresh ... ok
+test audit_apply::tests::line_text_is_stale_when_audit_saw_text_but_line_has_none ... ok
+test audit_apply::tests::created_ticket_ref_uses_the_recorded_key ... ok
+test audit_apply::tests::scale_all_zero_weights_split_equally_with_leftover_to_first ... ok
+test audit_apply::tests::scale_counts_a_repeated_tick_once ... ok
+test audit_apply::tests::scale_day_exactly_full_is_refused ... ok
+test audit_apply::tests::duration_and_personal_apply ... ok
+test audit_apply::tests::scale_day_over_full_is_refused ... ok
+test audit_apply::tests::line_text_sets_text_when_was_matches_current ... ok
+test audit_apply::tests::line_text_blank_clears_back_to_generated ... ok
+test audit_apply::tests::line_text_is_stale_when_text_differs_and_writes_nothing ... ok
+test audit_apply::tests::scale_ignores_unticked_weights_but_counts_their_hours ... ok
+test audit_apply::tests::scale_never_pins_below_one_half_hour ... ok
+test audit_apply::tests::scale_one_half_hour_short_is_accepted ... ok
+test audit_apply::tests::scale_pins_to_8h ... ok
+test audit_apply::tests::scale_total_is_exactly_the_target ... ok
+test audit_apply::tests::scale_weights_by_current_and_gives_leftover_to_largest ... ok
+test audit_apply::tests::scale_without_ticks_names_the_reason ... ok
+test audit_apply::tests::assign_sets_and_clears_the_ticket ... ok
+test audit_apply::tests::apply_keeps_tempo_id ... ok
+test audit_apply::tests::pin_hours_sets_and_clears ... ok
+test audit_apply::tests::scale_day_refuses_a_ticked_ticket_outside_the_candidates ... ok
+test audit_apply::tests::missing_block_fails ... ok
+test audit_apply::tests::scale_day_without_ticks_fails_with_the_reason ... ok
+test audit_apply::tests::line_text_with_no_blocks_for_the_ticket_fails ... ok
+test audit_apply::tests::matching_fingerprints_are_fresh ... ok
+test audit_apply::tests::missing_block_is_stale ... ok
+test audit_apply::tests::split_ref_to_a_step_that_did_not_split_fails ... ok
+test audit_apply::tests::pin_hours_rejects_off_grid_and_zero ... ok
+test audit_apply::tests::line_text_sets_text_when_was_matches_none ... ok
+test audit_apply::tests::scale_day_pins_the_ticked_tickets_to_eight_hours ... ok
+test audit_apply::tests::only_the_second_fingerprint_differs ... ok
+test audit_store::tests::a_reference_is_checked_in_each_step_kind_that_carries_one ... ok
+test audit_apply::tests::scale_day_full_fails_with_the_reason ... ok
+test audit_apply::tests::split_records_the_tail_and_later_steps_reach_both_halves ... ok
+test audit_store::tests::line_text_created_reference_must_point_to_an_earlier_create_ticket ... ok
+test audit_store::tests::findings_are_ordered_by_day_then_id ... ok
+test audit_store::tests::note_round_trips_blank_clears_and_icelandic_is_kept ... ok
+test audit_store::tests::created_audit_reads_back_as_given_with_icelandic_text ... ok
+test audit_store::tests::list_is_newest_first_with_counts ... ok
+test audit_store::tests::split_reference_must_point_to_an_earlier_split ... ok
+test audit_store::tests::outcome_is_recorded_and_read_back ... ok
+test audit_store::tests::missing_audit_is_none ... ok
+test audit_store::tests::created_reference_must_point_to_an_earlier_create_ticket ... ok
+test audit_store::tests::every_check_id_is_accepted_and_a_prefix_is_not ... ok
+test audit_store::tests::unknown_check_is_rejected_and_nothing_is_stored ... ok
+test daemon::tests::daemon_audit::apply_to_unknown_audit_is_not_found ... ok
+test daemon::tests::daemon_audit::apply_runs_steps_and_records_applied ... ok
+test daemon::tests::daemon_audit::a_step_can_name_the_halves_of_an_earlier_split ... ok
+test daemon::tests::daemon_audit::a_failed_step_stops_its_finding_and_the_next_finding_still_runs ... ok
+test daemon::tests::daemon_audit::create_ticket_without_jira_config_fails_the_finding ... ok
+test daemon::tests::daemon_audit::line_text_that_changed_since_the_audit_is_stale_not_failed ... ok
+test daemon::tests::daemon_audit::lock_is_released_after_an_error ... ok
+test daemon::tests::daemon_audit::finding_for_a_deleted_block_is_stale ... ok
+test daemon::tests::daemon_audit::forward_step_reference_refused ... ok
+test secrets::tests::audit_reports_missing_keys ... ok
+test secrets::tests::audit_reports_present_keys ... ok
+test skill::tests::audit_reference_lists_checks ... ok
+test daemon::tests::daemon_audit::create_then_get_round_trips ... ok
+test skill::tests::skill_routes_audit_phrases ... ok
+test daemon::tests::daemon_audit::bad_audit_refused ... ok
+test daemon::tests::daemon_audit::list_newest_first ... ok
+test daemon::tests::daemon_audit::get_unknown_audit_is_not_found ... ok
+test daemon::tests::daemon_audit::note_on_unknown_finding_is_not_found ... ok
+test daemon::tests::daemon_audit::line_text_finding_is_applied ... ok
+test daemon::tests::daemon_audit::post_audit_returns_id ... ok
+test daemon::tests::daemon_audit::created_ticket_is_recorded_and_later_steps_can_use_it ... ok
+test daemon::tests::daemon_audit::scale_day_uses_the_ticked_tickets_and_reaches_eight_hours ... ok
+test daemon::tests::daemon_audit::noted_unlisted_and_already_applied_findings_are_left_alone ... ok
+test daemon::tests::daemon_audit::scale_day_with_no_tickets_ticked_fails_with_the_reason ... ok
+test daemon::tests::daemon_audit::second_apply_while_one_is_running_is_a_conflict ... ok
+test daemon::tests::daemon_audit::stale_finding_is_marked_stale_and_changes_nothing ... ok
+test daemon::tests::daemon_audit::set_note_persists_and_blank_clears ... ok
+
+test result: ok. 79 passed; 0 failed; 0 ignored; 0 measured; 2373 filtered out; finished in 1.28s
+
+     Running tests/env_fallback.rs (rust/target/debug/deps/env_fallback-47156b92c77a69b4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+bun test v1.2.4 (fd9a5ea6)
+
+components/AuditBlocks.test.tsx:
+(pass) Before / After table (FR-21..25) > is a real table per side: sr-only caption, column headers with scope, Time Length Ticket Text [23.35ms]
+(pass) Before / After table (FR-21..25) > Before has one row per block: time, length, ticket key with its title, text [3.73ms]
+(pass) Before / After table (FR-21..25) > lists every block the finding touches, from expect and from steps [3.66ms]
+(pass) Before / After table (FR-21..25) > says No ticket, shows the key alone when the ticket fetch failed, keeps Icelandic as typed [4.08ms]
+(pass) Before / After table (FR-21..25) > links the Before time to the block in the day view (FR-25) [6.20ms]
+(pass) Before / After table (FR-21..25) > highlights a changed After cell (class, 'changed: ' prefix), strikes the matching Before cell, leaves the rest muted [3.56ms]
+(pass) Before / After table (FR-21..25) > shows No ticket in After for a removed ticket [2.65ms]
+(pass) Before / After table (FR-21..25) > splits into two After rows: both new lengths, the second marked + and new, ticket and text unchanged [3.49ms]
+(pass) Before / After table (FR-21..25) > applies a later step to a split half [2.44ms]
+(pass) Before / After table (FR-21..25) > shows new text, new length and a Personal tag [2.70ms]
+(pass) Before / After table (FR-21..25) > chains two assigns: Before keeps the recorded ticket, After the last one [2.17ms]
+(pass) Before / After table (FR-21..25) > marks nothing on a block the steps do not touch [2.41ms]
+(pass) Before / After table (FR-21..25) > has only a Before table for a finding with no fix [1.33ms]
+(pass) Before / After table (FR-21..25) > applied uses the same table: no disclosure button, old ticket from the fingerprint, new one marked [4.71ms]
+(pass) Before / After table (FR-21..25) > never invents an old text: unknown shows a dash in Before [1.69ms]
+(pass) Before / After table (FR-21..25) > takes the old length from the fingerprint on a failed finding, and keeps the error line [3.36ms]
+(pass) Before / After table (FR-21..25) > lists the picked scale tickets as + extra rows, and no Before table without blocks [7.44ms]
+(pass) Before / After table (FR-21..25) > puts the ticket title on its own line under the key, full title in title, in Before and After alike [2.29ms]
+(pass) Before / After table (FR-21..25) > keeps the mark tags out of the struck Before ticket text [2.31ms]
+(pass) Before / After table (FR-21..25) > keeps a ticket key in one nowrap span [1.55ms]
+(pass) line text step (FR-26) > shows a ticket-line row in Before and After: key, was, new text, both in full [2.65ms]
+(pass) line text step (FR-26) > shows a muted 'generated text' when there was no text, and when the new text is blank [3.46ms]
+(pass) line text step (FR-26) > does not highlight when the new text equals the old [1.08ms]
+(pass) line text step (FR-26) > tags an open finding whose current text differs from was, and only then [8.07ms]
+(pass) line text step (FR-26) > does not tag a finding that is no longer open [1.56ms]
+(pass) line text fetches > fetches each day's Tempo lines once and keeps only the text per ticket [0.30ms]
+Audit: tempo lines fetch failed 80 |   return text.length > 0 ? (JSON.parse(text) as T) : ({} as T);
+81 | }
+82 | 
+83 | export class DaemonError extends Error {
+84 |   constructor(message: string, public readonly status: number) {
+85 |     super(message);
+         ^
+DaemonError: boom
+ status: 500,
+
+      at new DaemonError (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:85:5)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditBlocks.test.tsx:331:58)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditBlocks.test.tsx:330:44)
+      at tempoLines (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonTempoLines.ts:12:34)
+      at map (1:11)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:33:51)
+
+(pass) line text fetches > survives a failed lines fetch with no lineTexts for that day [1.74ms]
+(pass) marks (FR-24) > marks a ticket Done before the block's day, not on or after it [0.09ms]
+(pass) marks (FR-24) > does not mark a done ticket with no date
+(pass) marks (FR-24) > marks a title that shares no word with the block text or folder [0.04ms]
+(pass) marks (FR-24) > marks nothing without a ticket
+(pass) Why disclosure and unavailable details > is a native details, closed by default, holding evidence, folder, sources, Tempo state and type [2.87ms]
+(pass) Why disclosure and unavailable details > says Synced, Personal for those blocks, and Not synced for null [3.78ms]
+(pass) Why disclosure and unavailable details > shows the marks as tags in the Before ticket cell and as sentences in Why [1.84ms]
+(pass) Why disclosure and unavailable details > keeps the fingerprint rows but says Block details unavailable when nothing was fetched [1.58ms]
+(pass) Why disclosure and unavailable details > shows no rows, only the unavailable line, when there is neither fingerprint nor block [1.16ms]
+(pass) Why disclosure and unavailable details > shows nothing about blocks for a finding that touches none [0.91ms]
+(pass) audit page fetches > fetches each day and each ticket once, current and proposed, then shows the rows [4.68ms]
+(pass) audit page fetches > hands the client only the ticket fields the UI uses, never the Jira description [0.09ms]
+Audit: day fetch failed 80 |   return text.length > 0 ? (JSON.parse(text) as T) : ({} as T);
+81 | }
+82 | 
+83 | export class DaemonError extends Error {
+84 |   constructor(message: string, public readonly status: number) {
+85 |     super(message);
+         ^
+DaemonError: boom
+ status: 500,
+
+      at new DaemonError (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:85:5)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditBlocks.test.tsx:443:13)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditBlocks.test.tsx:442:37)
+      at loadDaySummary (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:231:38)
+      at map (1:11)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:26:48)
+      at loadAuditDetails (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:23:40)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/app/audit/[id]/page.tsx:45:46)
+
+(pass) audit page fetches > still renders the audit when the day fetch fails, with the unavailable line [3.14ms]
+Audit: ticket fetch failed 80 |   return text.length > 0 ? (JSON.parse(text) as T) : ({} as T);
+81 | }
+82 | 
+83 | export class DaemonError extends Error {
+84 |   constructor(message: string, public readonly status: number) {
+85 |     super(message);
+         ^
+DaemonError: jira down
+ status: 502,
+
+      at new DaemonError (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:85:5)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditBlocks.test.tsx:454:13)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditBlocks.test.tsx:453:37)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonHub.ts:35:35)
+      at detail (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonHub.ts:34:30)
+      at map (1:11)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:45:54)
+
+(pass) audit page fetches > still shows the block when only the ticket fetch fails [1.64ms]
+
+components/AuditRun.test.tsx:
+(pass) describeStep > words each step kind [1.51ms]
+(pass) describeStep > names the block time from expect, in local HH:MM–HH:MM
+(pass) describeStep > leaves the time out when expect has no fingerprint for that block
+(pass) describeStep > words split halves as first/second part of the split block
+(pass) AuditRun > groups findings under their day, in day order [2.88ms]
+(pass) AuditRun > shows check, evidence and the status chip [0.92ms]
+(pass) AuditRun > shows the failure message of a failed finding [0.68ms]
+(pass) AuditRun > shows an empty state when the audit found nothing [0.24ms]
+(pass) AuditRun > preloads the stored note behind an Edit button [3.08ms]
+(pass) AuditRun > saves the typed note on blur, Icelandic untouched [4.26ms]
+(pass) AuditRun > does not save when the note is unchanged (catches save-on-every-blur) [1.94ms]
+(pass) AuditRun > saves an emptied box so the note can be cleared [4.68ms]
+(pass) AuditRun > shows the error when saving fails (catches swallowed error) [6.75ms]
+Audit: fetch failed 80 |   return text.length > 0 ? (JSON.parse(text) as T) : ({} as T);
+81 | }
+82 | 
+83 | export class DaemonError extends Error {
+84 |   constructor(message: string, public readonly status: number) {
+85 |     super(message);
+         ^
+DaemonError: daemon request timed out
+ status: 0,
+
+      at new DaemonError (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:85:5)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditRun.test.tsx:214:13)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditRun.test.tsx:213:37)
+      at fetchAudit (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:11:34)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/app/audit/[id]/page.tsx:19:19)
+
+(pass) audit run page > shows the daemon error text and a retry link, not a 404 [1.43ms]
+(pass) audit run page > is a 404 only when the daemon says the audit is unknown [0.18ms]
+(pass) audit run page > renders the audit when the daemon answers [1.75ms]
+(pass) step references > count from 1 like the numbered list, also when the split's block is unknown (no step ?)
+(pass) note save state > shows Saving… while the save runs, then Saved beside the collapsed note [7.49ms]
+(pass) note save state > clears Saved after 2 s [3.49ms]
+(pass) note save state > shows nothing on a blur with unchanged text [1.72ms]
+(pass) note save state > does not claim Saved when the save failed [4.08ms]
+(pass) labels and groups > labels Evidence inside the Why disclosure, has no Fix list, and counts findings per day with the singular [2.16ms]
+(pass) labels and groups > falls back to the raw id for an unknown check [1.02ms]
+(pass) AuditList > says '1 finding' not '1 findings' [2.52ms]
+(pass) AuditList > offers Retry when the daemon is unreachable [0.47ms]
+(pass) audit run page header > shows one date when start equals end, and the counts line [1.89ms]
+(pass) audit run page header > shows the range for a week and the singular count [1.29ms]
+(pass) period and status words > writes the list period in the short day format [0.62ms]
+(pass) period and status words > gives every status, open included, a sentence-case word and an icon or dot [1.34ms]
+(pass) period and status words > shows the note-save error with an icon [4.89ms]
+(pass) collapsed note > is collapsed by default: no textarea, an Add note button [1.64ms]
+(pass) collapsed note > opens on click, keeps the label pairing and saves on blur [3.13ms]
+(pass) collapsed note > shows an existing note as a one-line preview with Edit note [1.26ms]
+(pass) collapsed note > collapses again when blurred empty with nothing saved [1342.21ms]
+(pass) collapsed note > Retry re-sends the typed text after a failed save [8.56ms]
+(pass) collapsed note > keeps the check id out of sight, in the title only [1.06ms]
+(pass) collapsed note > keeps Saved visible beside the preview after a non-empty save collapses the note [2.87ms]
+(pass) collapsed note > stays open with the error when the save fails (no collapse) [2.18ms]
+(pass) step sentences with and without a time > drops the block id when the range is known, keeps it otherwise [0.03ms]
+(pass) list period kind > writes the kind as words, not the raw id [1.76ms]
+(pass) list row dates > shows the period and the created date so equal counts differ [1.65ms]
+(pass) approve and apply > ticks every open finding with steps by default, and gives none to findings without steps [1.47ms]
+(pass) approve and apply > gives no box to applied, failed or stale findings (FR-18) [0.68ms]
+(pass) approve and apply > shows noted findings as handled in chat with no box; an empty note is not a note (FR-07) [1.99ms]
+(pass) approve and apply > brings the box back when the note is cleared on the page, and removes it when a note is added [11.50ms]
+(pass) approve and apply > sends only the ticked findings (opt-out), by id [8.16ms]
+(pass) approve and apply > never sends a noted finding [5.58ms]
+(pass) approve and apply > calls once on a double click and disables Apply while it runs [4.50ms]
+(pass) approve and apply > disables Apply when every box is unticked [1.94ms]
+(pass) approve and apply > lists scale candidates as boxes, none ticked, and sends the ticked keys [7.53ms]
+(pass) approve and apply > unticking a scale candidate removes it again [7.81ms]
+(pass) approve and apply > asks for a ticket on a ticked scale finding with none picked, and neither counts nor sends it [5.10ms]
+(pass) approve and apply > 'needs a ticket' focuses the finding that needs one, which wears the amber rule until a pick [3.92ms]
+(pass) approve and apply > does not nag about tickets once the scale finding is opted out [1.61ms]
+(pass) approve and apply > sends only the picked scale finding when another has none picked [4.87ms]
+(pass) approve and apply > shows the audit the daemon returns: applied, failed error, stale [7.40ms]
+(pass) approve and apply > shows the apply error and keeps the page as it was (catches swallowed error) [5.60ms]
+(pass) approve and apply > counts the approved findings live in the button label [2.98ms]
+(pass) approve and apply > says why Apply is disabled when nothing is ticked, and drops the reason when something is [1.62ms]
+(pass) approve and apply > shows Applying… while the request runs, with no ticking reason [2.70ms]
+(pass) approve and apply > puts an icon on the handled line [0.72ms]
+(pass) approve and apply > shows one outcome line after applying, counting only what was sent [7.69ms]
+(pass) approve and apply > focuses the first sent finding after applying [5.92ms]
+(pass) approve and apply > refreshes the header counts from the returned audit [4.30ms]
+(pass) approve and apply > counts a note saved on the page in the header [3.93ms]
+(pass) approve and apply > shows the ticket title beside the key when the evidence carries one [1.32ms]
+(pass) approve and apply > explains a stale finding and does not echo the raw reason [0.74ms]
+(pass) approve and apply > says Nothing left to apply and hides the button once no open finding can be applied [1.07ms]
+(pass) approve and apply > shows only the outcome line after a successful apply: no button, no reason, no Nothing left [5.94ms]
+(pass) approve and apply > asks to confirm with one fix sentence per finding before anything is sent, and Cancel sends nothing [3.41ms]
+(pass) approve and apply > says fix in the singular for one finding [1.64ms]
+(pass) approve and apply > moves focus to Confirm when it opens, and Escape cancels without sending [2.55ms]
+(pass) approve and apply > returns focus to Apply after Cancel and after an apply error [5.37ms]
+(pass) approve and apply > words a scale in the confirm with only the picked tickets, one sub-line per step [4.76ms]
+(pass) approve and apply > says 'need' for two findings without a ticket [1.25ms]
+(pass) approve and apply > offers Retry on an apply error that re-sends the same findings [6.84ms]
+(pass) approve and apply > marks an unticked finding 'Skipped — not approved' after the apply, not a finding that was applied [6.44ms]
+(pass) approve and apply > puts the problem sentence first in the card, with the status chip beside it and the check below [0.79ms]
+(pass) approve and apply > puts Approve first and Add note beside it in one actions row [0.45ms]
+(pass) approve and apply > offers the note only on open findings [0.89ms]
+(pass) approve and apply > Escape in the note reverts to the saved text and closes without saving [1.96ms]
+(pass) approve and apply > labels the scale candidates [0.92ms]
+(pass) approve and apply > says an open finding without steps has no automatic fix [0.53ms]
+(pass) approve and apply > does not claim a fix is missing on an applied finding without steps
+
+ 125 pass
+ 0 fail
+ 356 expect() calls
+Ran 125 tests across 2 files. [2.04s]
+$ tsc --noEmit

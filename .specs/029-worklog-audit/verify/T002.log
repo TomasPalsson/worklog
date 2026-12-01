@@ -1,0 +1,25 @@
+   Compiling worklog-core v0.12.0 (/Users/tomas/Desktop/Projects/worklog/rust/crates/worklog-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.10s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_core-5f98b59a3618f7a2)
+
+running 11 tests
+test audit_store::tests::created_reference_must_point_to_an_earlier_create_ticket ... ok
+test audit_store::tests::unknown_check_is_rejected_and_nothing_is_stored ... ok
+test audit_store::tests::created_audit_reads_back_as_given_with_icelandic_text ... ok
+test audit_store::tests::missing_audit_is_none ... ok
+test audit_store::tests::a_reference_is_checked_in_each_step_kind_that_carries_one ... ok
+test audit_store::tests::findings_are_ordered_by_day_then_id ... ok
+test audit_store::tests::split_reference_must_point_to_an_earlier_split ... ok
+test audit_store::tests::note_round_trips_blank_clears_and_icelandic_is_kept ... ok
+test audit_store::tests::outcome_is_recorded_and_read_back ... ok
+test audit_store::tests::list_is_newest_first_with_counts ... ok
+test audit_store::tests::every_check_id_is_accepted_and_a_prefix_is_not ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 2375 filtered out; finished in 0.37s
+
+     Running tests/env_fallback.rs (rust/target/debug/deps/env_fallback-47156b92c77a69b4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

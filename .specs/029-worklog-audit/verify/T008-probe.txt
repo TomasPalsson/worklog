@@ -1,0 +1,38 @@
+PASS  hover-feedback         95% of 25 controls change on hover (current selection exempt) — a:worklog home
+PASS  press-feedback         100% of buttons respond to press
+PASS  focus-ring             100% of 15 tab stops show a ring
+PASS  no-transition-all      0 elements use transition: all
+PASS  no-layout-transitions  0 elements transition width/height/position/margin/padding
+PASS  visible-after-load     0 desktop / 0 phone text blocks still invisible in the first screen 2s after load
+PASS  no-scroll-reveal       0 text blocks only appear once scrolled to
+PASS  reduced-motion         0 infinite animations still running under reduced motion; media query present
+PASS  no-static-hover        0 non-clickable blocks move or gain shadow on hover
+PASS  no-console-errors      none
+PASS  hidden-respected       none
+PASS  phone-overflow         none at 390px
+PASS  slop-copy              none
+PASS  no-gradient-text       0 elements
+PASS  no-emoji-icons         0 elements contain emoji (mark intentional ones data-emoji-ok)
+PASS  tiered-durations       durations in use: 90, 120, 140 ms
+PASS  duration-ceiling       longest transition 140ms
+PASS  no-idle-loops          0 infinite animations running at rest
+PASS  soft-slop-copy         none
+PASS  em-dash-density        7 per 600 words
+PASS  not-x-just-y           0 "No X. Just Y." constructions
+PASS  two-tone-headline      none
+PASS  display-tracking       h1 letter-spacing -0.02em (word gaps close up past about -0.035em)
+PASS  eyebrow-pill           none
+PASS  default-fonts          heading geistsans, body geistsans, controls geistsans
+PASS  indigo-actions         0 buttons/links filled indigo-violet
+PASS  glass-and-blobs        0 backdrop-filter, 0 heavily blurred blobs
+PASS  no-live-status-pill    none
+PASS  template-top-bar       none
+PASS  repeated-section-head  none
+PASS  token-discipline       0 literal colour values outside custom-property definitions
+PASS  coloured-glow          0 elements with a blurred, saturated box-shadow (T3b)
+PASS  nested-cards           0 boxed elements inside two boxed ancestors (T10b)
+PASS  typeface-count         1 font families in use: geistsans
+PASS  target-size            0 controls under 24px
+INFO  filmstrip              "Apply 2 approved": cta-hover-0ms.png, cta-hover-50ms.png, cta-hover-100ms.png, cta-hover-160ms.png, cta-hover-260ms.png, cta-press.png
+
+screenshots and probe.json: .specs/029-worklog-audit/verify/T008-probe

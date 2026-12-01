@@ -211,3 +211,51 @@ A block is named by its id, or as "first part" / "second part" of the split in s
 | Step | One exact edit worklog can make (assign, split, length, text, personal, pin, create ticket) |
 | Stale | A finding whose block changed after the audit was stored |
 | Billing period | 20th of one month to the 19th of the next, named after the month it ends in |
+
+## Amendment 2026-11-25
+
+What changed and why: the Owner reviewed the Audit page and needs more about each block to make a valid approve/skip choice, with what is wrong highlighted. Five MUSTs added; nothing removed. The last evaluator's open fixes (phone list layout, Escape on notes, "Open" weight) ride with the same task.
+
+| ID | Priority | Requirement | Acceptance |
+|----|----------|-------------|------------|
+| FR-21 | MUST | Each finding MUST open with one plain sentence saying what is wrong, set apart from the rest of the card | page test renders the problem line first |
+| FR-22 | MUST | Each finding MUST list every block it touches with its time and length, folder, current ticket with the ticket's title and status, current text, where its time came from (sources with counts), whether it is synced to Tempo, and whether it is personal | page test with a fetched block and ticket |
+| FR-23 | MUST | For each block, the fields the fix changes MUST show old → new, the old value struck through and the new one highlighted; a split shows the two new lengths | page test: assign and split |
+| FR-24 | MUST | A ticket that was Done before the block's day, and a ticket whose title does not share a word with the block's text or folder, MUST be marked on that block | page test for each mark |
+| FR-25 | MUST | Each block row MUST link to that block in the day view | page test: link href |
+
+## Amendment 2026-11-25 (b)
+
+FR-18's parenthetical "(rework happens in chat as a new audit)" contradicted the Owner's grill-me decision: noted findings are reworked in chat like a normal edit session, the assistant asks before each change, and may store a new audit only if the Owner asks. FR-18's requirement itself (only open findings apply; applied/failed/stale never apply again) is unchanged.
+
+## Amendment 2026-11-28
+
+The Owner found the finding cards still hard to read: one change was told three times (fix steps, old → new rows, result sentences). Each finding now shows ONE Before / After table of the blocks it touches; it is the same table before applying (the decision) and after (the record). This is how FR-22 and FR-23 are met from now on: Before = the blocks as recorded by the audit, After = the blocks the fix produces (or produced); changed cells are highlighted and marked in text. Step sentences remain only in the confirm list. Evidence, folder, sources and Tempo state move behind one "Why" disclosure per finding. No FR is removed.
+
+## Amendment 2026-11-30
+
+The six text checks (`text_mismatch`, `weird_text`, `other_customer_text`, `short_text`, `internal_leak_text`, `not_icelandic`) target the per-ticket line text a sync sends, which worklog stores per ticket per day. A step could only change a block's own description, which does not reach that text once a line text exists. Added (Owner chose option 1):
+
+| ID | Priority | Requirement | Acceptance |
+|----|----------|-------------|------------|
+| FR-26 | MUST | A finding MUST be able to set a ticket's line text for a day, recording the text it replaces | apply sets the text; test |
+| FR-27 | MUST | A line-text step whose recorded old text differs from the current text MUST NOT apply and MUST mark the finding stale | test with a changed text |
+| FR-28 | MUST | The Owner MUST see the line text as Before → After on the finding | page test |
+
+## Amendment 2026-11-30 (b)
+
+The Owner asked that small corrections to an audit replace the finding in place instead of a new audit.
+
+| ID | Priority | Requirement | Acceptance |
+|----|----------|-------------|------------|
+| FR-29 | MUST | The Assistant MUST be able to replace an open finding's title, evidence, steps and expected blocks in place; its note stays | update then read shows the new content and the old note |
+| FR-30 | MUST | Replacing a finding that is not open MUST be refused with the reason | test: applied finding refused |
+
+## Amendment 2026-11-30 (c)
+
+The Owner logs sick days and vacation (APRÓ absence tickets APRO-2, APRO-3, APRO-10, APRO-11, APRO-12) as the exact 7,85 h workday, or what fills a mixed day up to it. Line hour pins were half-hour only, in code and in the table's CHECK. Owner chose the migration.
+
+| ID | Priority | Requirement | Acceptance |
+|----|----------|-------------|------------|
+| FR-31 | MUST | A day's hours for an absence ticket MUST accept any positive number of seconds; other tickets stay half-hour | test: APRO-10 28260 s stored, APRO-1 28260 s refused |
+| FR-32 | MUST | Existing databases MUST keep every stored line text and pin across the change | migration test copies rows |
