@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_core-5f98b59a3618f7a2)
+
+running 8 tests
+test daemon::tests::daemon_audit::note_on_unknown_finding_is_not_found ... ok
+test daemon::tests::daemon_audit::get_unknown_audit_is_not_found ... ok
+test daemon::tests::daemon_audit::forward_step_reference_refused ... ok
+test daemon::tests::daemon_audit::post_audit_returns_id ... ok
+test daemon::tests::daemon_audit::create_then_get_round_trips ... ok
+test daemon::tests::daemon_audit::bad_audit_refused ... ok
+test daemon::tests::daemon_audit::list_newest_first ... ok
+test daemon::tests::daemon_audit::set_note_persists_and_blank_clears ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 2386 filtered out; finished in 0.32s
+
+     Running tests/env_fallback.rs (rust/target/debug/deps/env_fallback-47156b92c77a69b4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

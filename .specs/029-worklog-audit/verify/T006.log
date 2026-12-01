@@ -1,0 +1,47 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_core-5f98b59a3618f7a2)
+
+running 34 tests
+test audit_apply::tests::empty_expect_is_fresh ... ok
+test audit_apply::tests::only_the_second_fingerprint_differs ... ok
+test audit_apply::tests::missing_block_is_stale ... ok
+test audit_apply::tests::scale_all_zero_weights_split_equally_with_leftover_to_first ... ok
+test audit_apply::tests::scale_counts_a_repeated_tick_once ... ok
+test audit_apply::tests::scale_day_exactly_full_is_refused ... ok
+test audit_apply::tests::changed_end_is_stale ... ok
+test audit_apply::tests::scale_day_over_full_is_refused ... ok
+test audit_apply::tests::matching_fingerprints_are_fresh ... ok
+test audit_apply::tests::changed_ticket_is_stale ... ok
+test audit_apply::tests::changed_start_is_stale ... ok
+test audit_apply::tests::scale_ignores_unticked_weights_but_counts_their_hours ... ok
+test audit_apply::tests::scale_never_pins_below_one_half_hour ... ok
+test audit_apply::tests::scale_one_half_hour_short_is_accepted ... ok
+test audit_apply::tests::scale_pins_to_8h ... ok
+test audit_apply::tests::scale_total_is_exactly_the_target ... ok
+test audit_apply::tests::scale_weights_by_current_and_gives_leftover_to_largest ... ok
+test audit_apply::tests::scale_without_ticks_names_the_reason ... ok
+test audit_apply::tests::create_ticket_is_not_run_here ... ok
+test audit_apply::tests::created_ticket_ref_uses_the_recorded_key ... ok
+test audit_apply::tests::missing_block_fails ... ok
+test audit_apply::tests::cleared_ticket_is_stale ... ok
+test audit_apply::tests::duration_and_personal_apply ... ok
+test audit_apply::tests::created_ref_without_a_created_ticket_fails_and_leaves_the_block ... ok
+test audit_apply::tests::assign_sets_and_clears_the_ticket ... ok
+test audit_apply::tests::apply_keeps_tempo_id ... ok
+test audit_apply::tests::scale_day_refuses_a_ticked_ticket_outside_the_candidates ... ok
+test audit_apply::tests::pin_hours_rejects_off_grid_and_zero ... ok
+test audit_apply::tests::split_ref_to_a_step_that_did_not_split_fails ... ok
+test audit_apply::tests::scale_day_without_ticks_fails_with_the_reason ... ok
+test audit_apply::tests::pin_hours_sets_and_clears ... ok
+test audit_apply::tests::scale_day_full_fails_with_the_reason ... ok
+test audit_apply::tests::scale_day_pins_the_ticked_tickets_to_eight_hours ... ok
+test audit_apply::tests::split_records_the_tail_and_later_steps_reach_both_halves ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 2394 filtered out; finished in 0.55s
+
+     Running tests/env_fallback.rs (rust/target/debug/deps/env_fallback-47156b92c77a69b4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

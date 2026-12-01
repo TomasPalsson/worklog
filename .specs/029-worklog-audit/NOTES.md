@@ -1,0 +1,32 @@
+- Ruling: T002 left SCHEMA_VERSION at 21 — the two audit tables are idempotent CREATE IF NOT EXISTS, same precedent as tempo_day_dismissals (db_test.rs); bumping breaks four version-pinned tests outside its files. db.rs untouched.
+- Ruling: T002's commit also carries .specs/.current (staged by the orchestrator before dispatch); no code effect.
+- Discovered: rust/crates/worklog-core/src/db_test.rs:872 — four tests pin SCHEMA_VERSION == 21 (872, 935, 974, 1025), so any future bump breaks them — defer
+- Discovered: daemon::tests::daemon_tasks::tasks_lists_the_cached_assigned_ticket_for_a_monday fails at Base (verify/baseline-tests.txt) — defer
+- Discovered: web bun test hangs after components/BlockContextMenu.test.tsx at Base; 4 BlockContextMenu tests fail at Base (verify/baseline-tests.txt) — defer
+- Minor: T003 store-refusal vs DB-error split uses an error-chain rusqlite check (heuristic); a typed store error would be cleaner
+- Ruling: AppNav.test.tsx nav-order expectation gains "Audit" (new item from T005), outside T005's files — the assertion follows the new behaviour, nothing loosened.
+- Discovered: web/components/AppNav.tsx:27 — sectionOf duplicates the LINKS keys, must be edited in two places — defer
+- Ruling: T007's files: list missed daemon.rs (plan slip); the orchestrator added the one ROUTE_APPLY wiring line in its own commit. Size-guard on daemon.rs (7947 lines, router 182) predates this; per archive 006 ruling big files get wiring lines only.
+- Minor: T007 per-audit apply lock is a static set keyed by (Shared pointer, audit id) so parallel in-memory tests don't collide
+- Discovered: web/components/AuditList.tsx imports shortDay from components/Unbilled.tsx (a page component) — belongs in lib/format.ts — defer
+- Minor: T005 "Saved" clear timer (2000 ms) and CSS fade (1.6 s + 0.4 s) are two constants kept in step by hand
+- Minor: T005 AuditList daemon-error state got a Retry link in review round 2 (was missing)
+- Ruling: T005 UI review capped after 3 fix rounds (evaluator 3.15 → 3.78 → 3.58, score no longer moving, no severity 3-4, no dimension ≤ 2); remaining usability items folded into T008 (same component) — listed in verify/T005-ui.md.
+- Discovered: web/components/AuditRun.tsx >300 lines mixes step wording, note box and cards — split candidate — defer
+- Ruling: 2026-11-25 user accepted T005 (option 1) after 5 UI fix rounds with the evaluator stuck at 3.58–3.78 (< 4.0 SHIP bar); the last evaluator's top fixes are folded into T008's review round (listed in verify/T005-ui.md).
+- Ruling: 2026-11-25 orchestrator added :active press feedback to .app-rail-item in web/app/rail.css (shared chrome, no task owns it) — the T005 probe's press-feedback FAIL was the rail's theme toggle; pre-existing gap on every page.
+- Ruling: 2026-11-25 user chose a full UI grade on T008 now (option 2); T008 may style its own new classes (.au-apply, .au-approve, .au-result, .au-handled) in web/app/audit/audit.css (T005's file, T005 done) so the grade is fair.
+- Ruling: T008 added web/components/AuditApply.tsx (outside its files:) — moved useApply/Result/ApproveRow/ApplyBar out of AuditRun.tsx when the size guard flagged it at 446 lines; same feature, no other effect.
+- Discovered: web/app/globals.css:384 — .action-btn[disabled] uses opacity 0.5 on text, below 4.5:1 for every disabled action button — defer
+- Ruling: T008 round 3 also edited web/app/audit/[id]/page.tsx (header counts moved client-side so they follow apply) and added web/components/auditWords.ts (step/result wording split out of AuditRun.tsx); same feature.
+- Discovered: web/components/AuditRun.test.tsx is ~900 lines, past the 400-line guard — split candidate — defer
+- Ruling: orchestrator fixed web/app/audit/audit.css itself (press rule order on .au-note-btn; scroll-padding-bottom so focused controls clear the sticky apply bar, WCAG 2.4.11) — found by the probe, two CSS lines.
+- Ruling: 2026-11-26 user accepted T008 (option 1) after 3 UI fix rounds (evaluator 3.93 → 3.38 → 3.78); the last evaluator's top fixes are folded into T010 (listed in verify/T008-ui.md).
+- Ruling: T010 also edited web/components/AuditApply.tsx (from T008) for the carried confirm/outcome fixes, as its brief allowed.
+- Minor: T010 "Done before" mark uses TicketDetail.updated (no resolution date available), so a later comment can hide it.
+- Minor: T010 web/lib/daemonAudit.ts imports types/helpers from components/AuditBlocks.tsx (lib → components direction).
+- Discovered: rust/crates/worklog-core/src/audit_apply.rs:202 — a scale_day result records only "{day} scaled to 8h across N tickets", no per-ticket hours, so the page can't show 'GENAI-2205 1 h → 3 h' — defer
+- Ruling: 2026-11-30 user reviewed the redesigned Audit page live and accepted T010 ("lgtm"); orchestrator added hover/press CSS for the block time links and the Why toggle (probe FAILs) in web/app/audit/audit.css.
+- Ruling: 2026-11-30 Owner: never mention Vitinn UI (ignored project) in texts or in the assistant's audit summaries; added to skills/worklog/references/audit.md (internal_leak_text + hours rules).
+- Minor: T012 audit_cmd.rs has its own put_finding (daemon_client has no put helper; ~8 lines copied from decode); 409 mapping matches the error text exactly
+- Minor: T013 migrate test not seen red first (compile error on the first run); db.rs now 588 lines (was ~548, size-guard pre-existing)

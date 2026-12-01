@@ -1,0 +1,128 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.62s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_core-5f98b59a3618f7a2)
+
+running 84 tests
+test audit_apply::tests::created_ref_without_a_created_ticket_fails_and_leaves_the_block ... ok
+test audit_apply::tests::empty_expect_is_fresh ... ok
+test audit_apply::tests::changed_start_is_stale ... ok
+test audit_apply::tests::line_text_is_stale_when_audit_saw_text_but_line_has_none ... ok
+test audit_apply::tests::create_ticket_is_not_run_here ... ok
+test audit_apply::tests::changed_ticket_is_stale ... ok
+test audit_apply::tests::changed_end_is_stale ... ok
+test audit_apply::tests::line_text_blank_clears_back_to_generated ... ok
+test audit_apply::tests::line_text_sets_text_when_was_matches_current ... ok
+test audit_apply::tests::line_text_is_stale_when_text_differs_and_writes_nothing ... ok
+test audit_apply::tests::created_ticket_ref_uses_the_recorded_key ... ok
+test audit_apply::tests::scale_day_exactly_full_is_refused ... ok
+test audit_apply::tests::scale_counts_a_repeated_tick_once ... ok
+test audit_apply::tests::scale_all_zero_weights_split_equally_with_leftover_to_first ... ok
+test audit_apply::tests::scale_day_over_full_is_refused ... ok
+test audit_apply::tests::assign_sets_and_clears_the_ticket ... ok
+test audit_apply::tests::duration_and_personal_apply ... ok
+test audit_apply::tests::scale_ignores_unticked_weights_but_counts_their_hours ... ok
+test audit_apply::tests::scale_never_pins_below_one_half_hour ... ok
+test audit_apply::tests::scale_one_half_hour_short_is_accepted ... ok
+test audit_apply::tests::scale_pins_to_8h ... ok
+test audit_apply::tests::scale_total_is_exactly_the_target ... ok
+test audit_apply::tests::scale_weights_by_current_and_gives_leftover_to_largest ... ok
+test audit_apply::tests::scale_without_ticks_names_the_reason ... ok
+test audit_apply::tests::apply_keeps_tempo_id ... ok
+test audit_apply::tests::cleared_ticket_is_stale ... ok
+test audit_apply::tests::matching_fingerprints_are_fresh ... ok
+test audit_apply::tests::line_text_with_no_blocks_for_the_ticket_fails ... ok
+test audit_apply::tests::missing_block_is_stale ... ok
+test audit_apply::tests::only_the_second_fingerprint_differs ... ok
+test audit_apply::tests::missing_block_fails ... ok
+test audit_apply::tests::line_text_sets_text_when_was_matches_none ... ok
+test audit_apply::tests::scale_day_refuses_a_ticked_ticket_outside_the_candidates ... ok
+test audit_apply::tests::scale_day_without_ticks_fails_with_the_reason ... ok
+test audit_apply::tests::pin_hours_rejects_off_grid_and_zero ... ok
+test audit_apply::tests::scale_day_pins_the_ticked_tickets_to_eight_hours ... ok
+test audit_apply::tests::pin_hours_sets_and_clears ... ok
+test audit_store::tests::a_reference_is_checked_in_each_step_kind_that_carries_one ... ok
+test audit_apply::tests::split_ref_to_a_step_that_did_not_split_fails ... ok
+test audit_apply::tests::split_records_the_tail_and_later_steps_reach_both_halves ... ok
+test audit_apply::tests::scale_day_full_fails_with_the_reason ... ok
+test audit_store::tests::created_audit_reads_back_as_given_with_icelandic_text ... ok
+test audit_store::tests::created_reference_must_point_to_an_earlier_create_ticket ... ok
+test audit_store::tests::unknown_check_is_rejected_and_nothing_is_stored ... ok
+test audit_store::tests::update_unknown_id_is_none_and_creates_nothing ... ok
+test audit_store::tests::findings_are_ordered_by_day_then_id ... ok
+test audit_store::tests::update_replaces_an_open_finding_in_place_keeps_note_and_siblings ... ok
+test audit_store::tests::line_text_created_reference_must_point_to_an_earlier_create_ticket ... ok
+test audit_store::tests::missing_audit_is_none ... ok
+test audit_store::tests::every_check_id_is_accepted_and_a_prefix_is_not ... ok
+test audit_store::tests::split_reference_must_point_to_an_earlier_split ... ok
+test audit_store::tests::outcome_is_recorded_and_read_back ... ok
+test audit_store::tests::update_validates_like_create_and_leaves_the_finding_untouched ... ok
+test audit_store::tests::list_is_newest_first_with_counts ... ok
+test audit_store::tests::note_round_trips_blank_clears_and_icelandic_is_kept ... ok
+test daemon::tests::daemon_audit::create_ticket_without_jira_config_fails_the_finding ... ok
+test daemon::tests::daemon_audit::forward_step_reference_refused ... ok
+test daemon::tests::daemon_audit::bad_audit_refused ... ok
+test daemon::tests::daemon_audit::create_then_get_round_trips ... ok
+test daemon::tests::daemon_audit::apply_runs_steps_and_records_applied ... ok
+test daemon::tests::daemon_audit::apply_to_unknown_audit_is_not_found ... ok
+test daemon::tests::daemon_audit::list_newest_first ... ok
+test daemon::tests::daemon_audit::a_failed_step_stops_its_finding_and_the_next_finding_still_runs ... ok
+test daemon::tests::daemon_audit::a_step_can_name_the_halves_of_an_earlier_split ... ok
+test daemon::tests::daemon_audit::created_ticket_is_recorded_and_later_steps_can_use_it ... ok
+test daemon::tests::daemon_audit::line_text_finding_is_applied ... ok
+test secrets::tests::audit_reports_missing_keys ... ok
+test secrets::tests::audit_reports_present_keys ... ok
+test skill::tests::audit_reference_lists_checks ... ok
+test daemon::tests::daemon_audit::finding_for_a_deleted_block_is_stale ... ok
+test skill::tests::skill_routes_audit_phrases ... ok
+test daemon::tests::daemon_audit::get_unknown_audit_is_not_found ... ok
+test daemon::tests::daemon_audit::line_text_that_changed_since_the_audit_is_stale_not_failed ... ok
+test daemon::tests::daemon_audit::scale_day_with_no_tickets_ticked_fails_with_the_reason ... ok
+test daemon::tests::daemon_audit::put_finding_replaces_open_refuses_applied_and_unknown ... ok
+test daemon::tests::daemon_audit::second_apply_while_one_is_running_is_a_conflict ... ok
+test daemon::tests::daemon_audit::post_audit_returns_id ... ok
+test daemon::tests::daemon_audit::set_note_persists_and_blank_clears ... ok
+test daemon::tests::daemon_audit::noted_unlisted_and_already_applied_findings_are_left_alone ... ok
+test daemon::tests::daemon_audit::scale_day_uses_the_ticked_tickets_and_reaches_eight_hours ... ok
+test daemon::tests::daemon_audit::note_on_unknown_finding_is_not_found ... ok
+test daemon::tests::daemon_audit::lock_is_released_after_an_error ... ok
+test daemon::tests::daemon_audit::stale_finding_is_marked_stale_and_changes_nothing ... ok
+test audit_store::tests::update_refuses_every_status_but_open_and_changes_nothing ... ok
+
+test result: ok. 84 passed; 0 failed; 0 ignored; 0 measured; 2373 filtered out; finished in 1.61s
+
+     Running tests/env_fallback.rs (rust/target/debug/deps/env_fallback-47156b92c77a69b4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_cli-f7aced24bcd02290)
+
+running 6 tests
+test audit_cmd::tests::list_shows_counts_and_empty_message ... ok
+test audit_cmd::tests::notes_view_shows_only_noted_findings_with_text ... ok
+test audit_cmd::tests::full_view_shows_status_evidence_and_steps_and_empty_notes_message ... ok
+test audit_cmd::tests::update_file_rejects_missing_and_malformed_and_reads_a_finding ... ok
+test audit_cmd::tests::create_rejects_missing_and_malformed_files ... ok
+test audit_cmd::tests::verbs_parse ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (rust/target/debug/deps/worklog-f43d7ade7b7f8383)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (rust/target/debug/deps/cli-d5359bfb9f7fead3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 0.00s
+
+     Running tests/daemon.rs (rust/target/debug/deps/daemon-b3e4b722d19a066e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+

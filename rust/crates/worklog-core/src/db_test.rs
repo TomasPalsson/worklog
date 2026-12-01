@@ -864,12 +864,103 @@ fn tempo_line_texts_enforces_origin_and_half_hour_override_and_keys_by_day_and_i
     insert("APRO-1", None, None).expect_err("(day, jira_issue) is the primary key");
     insert("APRO-4", Some("guessed"), None).expect_err("text_origin outside the check list");
     insert("APRO-5", None, Some(0)).expect_err("override must be positive");
-    insert("APRO-6", None, Some(2700)).expect_err("override must be a multiple of 1800");
+    insert("APRO-6", None, Some(-1800)).expect_err("override must be positive");
+    insert("APRO-7", None, Some(28_260)).expect("half-hour rule lives in code, not the table");
+}
+
+#[test]
+fn migrate_v22_keeps_tempo_line_rows() {
+    let conn = Connection::open_in_memory().unwrap();
+    configure(&conn).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE tempo_line_texts (
+            day TEXT NOT NULL,
+            jira_issue TEXT NOT NULL,
+            text TEXT,
+            text_origin TEXT CHECK(text_origin IN ('generated', 'manual')),
+            source_hash TEXT,
+            hours_override_seconds INTEGER CHECK(hours_override_seconds IS NULL OR (hours_override_seconds > 0 AND hours_override_seconds % 1800 = 0)),
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY(day, jira_issue)
+        );
+        INSERT INTO tempo_line_texts VALUES ('2026-11-02', 'APRO-1', 'Unnið í máli', 'generated', 'h1', 3600, '2026-11-02T09:00:00Z');
+        INSERT INTO tempo_line_texts VALUES ('2026-11-02', 'APRO-2', 'Orlof', 'manual', NULL, NULL, '2026-11-02T10:00:00Z');",
+    )
+    .unwrap();
+    conn.pragma_update(None, "user_version", 21).unwrap();
+    migrate(&conn).unwrap();
+    // (jira_issue, text, text_origin, source_hash, hours_override_seconds, updated_at)
+    type LineRow = (
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+        String,
+    );
+    let rows: Vec<LineRow> = conn
+        .prepare(
+            "SELECT jira_issue, text, text_origin, source_hash, hours_override_seconds, updated_at
+             FROM tempo_line_texts ORDER BY jira_issue",
+        )
+        .unwrap()
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "APRO-1".into(),
+                Some("Unnið í máli".into()),
+                Some("generated".into()),
+                Some("h1".into()),
+                Some(3600),
+                "2026-11-02T09:00:00Z".into()
+            ),
+            (
+                "APRO-2".into(),
+                Some("Orlof".into()),
+                Some("manual".into()),
+                None,
+                None,
+                "2026-11-02T10:00:00Z".into()
+            ),
+        ]
+    );
+    let pin = |issue: &str, secs: i64| {
+        conn.execute(
+            "INSERT INTO tempo_line_texts (day, jira_issue, hours_override_seconds, updated_at)
+             VALUES ('2026-11-03', ?1, ?2, '2026-11-03T09:00:00Z')",
+            rusqlite::params![issue, secs],
+        )
+    };
+    pin("APRO-10", 28_260).expect("table no longer refuses a 7,85 h pin");
+    pin("APRO-11", 0).expect_err("table still refuses zero");
+    let body = crate::tempo_line_contract::SetTempoLineHours {
+        day: "2026-11-03".into(),
+        jira_issue: "APRO-1".into(),
+        seconds: Some(2700),
+    };
+    crate::tempo_lines::pin_hours(&conn, &body)
+        .expect_err("code still refuses 2700 on a work ticket");
+    migrate(&conn).unwrap();
+    assert_eq!(current_version(&conn).unwrap(), SCHEMA_VERSION);
 }
 
 #[test]
 fn schema_v18_adds_status_category_and_tempo_readback_tables() {
-    assert_eq!(SCHEMA_VERSION, 21);
+    assert_eq!(SCHEMA_VERSION, 22);
     let conn = open_memory().unwrap();
     conn.execute(
         "INSERT INTO jira_tickets (key, summary) VALUES ('APRO-1', 's')",
@@ -932,7 +1023,7 @@ fn migrate_from_v17_adds_status_category_to_existing_jira_tickets() {
         )
         .unwrap();
     assert_eq!(category, None);
-    assert_eq!(current_version(&conn).unwrap(), 21);
+    assert_eq!(current_version(&conn).unwrap(), 22);
     assert_eq!(
         detail_columns(&conn),
         DETAIL_COLUMNS,
@@ -971,8 +1062,8 @@ fn schema_v19_fresh_db_has_jira_ticket_detail_columns() {
 #[test]
 fn account_clue_tables_exist_and_schema_version_is_20() {
     let conn = open_memory().unwrap();
-    assert_eq!(SCHEMA_VERSION, 21);
-    assert_eq!(current_version(&conn).unwrap(), 21);
+    assert_eq!(SCHEMA_VERSION, 22);
+    assert_eq!(current_version(&conn).unwrap(), 22);
     conn.execute(
         "INSERT INTO account_clues (account_id, account_name, clue, hits, wrong)
          VALUES ('a1', 'Acme', 'invoice', 2, 1)",
@@ -1022,8 +1113,8 @@ fn tempo_day_dismissals_table_is_keyed_by_day_without_a_version_bump() {
         [],
     )
     .expect_err("day is the primary key");
-    assert_eq!(SCHEMA_VERSION, 21);
-    assert_eq!(current_version(&conn).unwrap(), 21);
+    assert_eq!(SCHEMA_VERSION, 22);
+    assert_eq!(current_version(&conn).unwrap(), 22);
 }
 
 #[test]

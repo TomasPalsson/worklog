@@ -1,0 +1,14 @@
+cargo_exit=101
+bun_exit=143
+test result: ok. 140 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 143.46s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test daemon::tests::daemon_tasks::tasks_lists_the_cached_assigned_ticket_for_a_monday ... FAILED
+test result: FAILED. 2372 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 48.05s
+(fail) BlockContextMenu regenerate with prompt (FR-05, FR-07b) > success closes the menu and toasts 'Description rewritten' [7720.63ms]
+(fail) BlockContextMenu regenerate with prompt (FR-05, FR-07b) > failure toasts the reason, keeps the box open with the text kept and re-enabled (catches a swallowed error) [14.50ms]
+(fail) BlockContextMenu split (FR-12) > confirm splits this block on this day at the typed minutes and closes [4479.73ms]
+(fail) BlockContextMenu split (FR-12) > a daemon refusal shows its reason inside the menu, keeps the box and value (swallowed error) [14.91ms]
+rust_failing: daemon::tests::daemon_tasks::tasks_lists_the_cached_assigned_ticket_for_a_monday
+rust_summary: 2372 passed; 1 failed; 2 ignored
+web: bun test hung after components/BlockContextMenu.test.tsx (no output 12:13-13:15, 62 min CPU); killed by hand, so bun_exit above is the kill signal, not a test result

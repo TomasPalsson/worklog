@@ -360,15 +360,15 @@ CREATE TABLE IF NOT EXISTS billing_line_texts (
 
 -- ───────────────────────── tempo ticket lines (spec 011) ─────────────────────────
 -- One row per (day, jira_issue): the stored worklog text and optional
--- hours override for that ticket line. `hours_override_seconds` is a
--- positive multiple of 30 minutes; see tempo_line_contract.rs.
+-- hours override for that ticket line. `hours_override_seconds` is positive;
+-- the half-hour rule (except absence tickets) is enforced in tempo_lines.rs.
 CREATE TABLE IF NOT EXISTS tempo_line_texts (
     day TEXT NOT NULL,
     jira_issue TEXT NOT NULL,
     text TEXT,
     text_origin TEXT CHECK(text_origin IN ('generated', 'manual')),
     source_hash TEXT,
-    hours_override_seconds INTEGER CHECK(hours_override_seconds IS NULL OR (hours_override_seconds > 0 AND hours_override_seconds % 1800 = 0)),
+    hours_override_seconds INTEGER CHECK(hours_override_seconds IS NULL OR hours_override_seconds > 0),
     updated_at TEXT NOT NULL,
     PRIMARY KEY(day, jira_issue)
 );
@@ -576,3 +576,31 @@ CREATE TABLE IF NOT EXISTS topic_names (
     model TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+-- ───────────────────────── worklog audit (spec 029) ─────────────────────────
+-- One row per stored audit; findings hold the exact steps and the Owner's note.
+-- JSON columns carry the audit_contract.rs types as given.
+CREATE TABLE IF NOT EXISTS audits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    period_kind TEXT NOT NULL,
+    period_start TEXT NOT NULL,
+    period_end TEXT NOT NULL,
+    summary TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_findings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    audit_id INTEGER NOT NULL REFERENCES audits(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    check_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    steps TEXT NOT NULL,
+    expect TEXT NOT NULL,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'applied', 'failed', 'stale')),
+    result TEXT,
+    error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_audit_findings_audit ON audit_findings(audit_id, day, id);

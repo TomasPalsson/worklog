@@ -1,0 +1,23 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running unittests src/lib.rs (rust/target/debug/deps/worklog_core-5f98b59a3618f7a2)
+
+running 10 tests
+test skill::tests::bundled_skill_md_has_required_frontmatter_keys ... ok
+test skill::tests::jira_reference_has_text_guide_rules ... ok
+test skill::tests::skill_routes_audit_phrases ... ok
+test skill::tests::skill_routes_jira_assistant_phrases ... ok
+test skill::tests::audit_reference_lists_checks ... ok
+test skill::tests::install_is_idempotent ... ok
+test skill::tests::status_before_install_reports_uninstalled ... ok
+test skill::tests::install_writes_skill_md_and_references ... ok
+test skill::tests::status_detects_user_edits_as_out_of_date ... ok
+test skill::tests::uninstall_removes_everything_and_is_safe_to_repeat ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 2433 filtered out; finished in 0.02s
+
+     Running tests/env_fallback.rs (rust/target/debug/deps/env_fallback-47156b92c77a69b4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

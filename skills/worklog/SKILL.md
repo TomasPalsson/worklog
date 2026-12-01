@@ -94,6 +94,7 @@ Match the user's phrasing left-to-right; first match wins.
 | "finished" / "done with KEY" / "PR merged" | **J**: ask whether to move the ticket to Done, then `worklog ticket move KEY Done` |
 | "what ticket is this session on" / "No Jira ticket found for this session" / "set this session's ticket" | **J**: `references/jira.md` "This session's ticket". On the first prompt the mod lets Verdict pick the ticket and records it when sure, otherwise asks the Owner; never ask the Owner again. On a "create" instruction create with one confirm, on a "find" instruction run `ticket find` and confirm, then `worklog ticket use KEY --session <id>` |
 | "put 0,5h / 1h on this ticket" / "pin Nh to KEY" | **J**: `worklog ticket hours <KEY> <hours> [--day YYYY-MM-DD]`; no key named = the session ticket (`worklog --json ticket pick` / session_tickets, as in the session-ticket row). No confirm (it only writes locally, like `ticket use`). Change later by re-running with a new value, `--clear`, or the hours field on the web UI's Tempo line. Non-APRÓ lines never round below 0.5h |
+| "check last week" / "check November" / "check yesterday" / "audit my time" / "what did I note on the audit" | **K — Audit**: `references/audit.md`. A month is the billing period 20th–19th, named after the month it ends in. Store with `worklog audit create --file`, read notes with `worklog audit show --notes`. Never apply; the Owner approves on the Audit page |
 | "what can I close?" / "anything to close?" | **J**: `worklog ticket hints` |
 | "show me unsynced" / "what's pending sync" / "any dirty blocks" | `references/recipes.md` → Recipe 11 |
 
@@ -252,6 +253,7 @@ The body covers ~80% of operations. Load a reference proactively when:
 | Handle an intent not in the routing table (cross-day search, tagging, multi-day sync, retroactive edits, setup walkthrough) | `references/recipes.md` |
 | Hit an HTTP endpoint not shown above, or parse a JSON shape (full schemas for Block / Event / JiraTicket / DaySummary / SyncResponse) | `references/api-reference.md` |
 | Start, find, create or move a Jira ticket, or write ticket text | `references/jira.md` |
+| Check a day, week or billing period and store an audit (the 21 checks, sources, JSON shape, reading notes back) | `references/audit.md` |
 | Diagnose a specific known failure (Tempo 400 "User is invalid" / 400 "Issue id cannot be null" / 401 / orphan Tempo / gcal OAuth / WORKLOG_TZ silent fallback / 8 more) | `references/troubleshooting.md` |
 | Reason about a block-state transition (especially: re-inference + dirty edits, merge + dirty, the carry mechanism that preserves `tempo_worklog_id` across re-infer) | `references/state-machine.md` |
 

@@ -1,0 +1,126 @@
+bun test v1.2.4 (fd9a5ea6)
+
+app/actions-audit.test.ts:
+(pass) saveAuditNote > POSTs the note to the finding's note route and revalidates the audit pages [0.66ms]
+(pass) saveAuditNote > sends Icelandic text exactly as typed (catches trim/ascii-fold)
+(pass) saveAuditNote > sends null for an empty box so the note clears (catches sending "") [0.15ms]
+(pass) saveAuditNote > rejects finding id 0 without calling the daemon [0.19ms]
+(pass) saveAuditNote > rejects finding id -1 without calling the daemon
+(pass) saveAuditNote > rejects finding id 1.5 without calling the daemon
+(pass) saveAuditNote > rejects finding id NaN without calling the daemon
+(pass) saveAuditNote > returns the daemon error instead of swallowing it, and does not revalidate [0.22ms]
+(pass) saveAuditNote > reports a revalidation failure after a successful write
+(pass) applyAudit > POSTs the items to the audit's apply route and revalidates [0.04ms]
+(pass) applyAudit > rejects audit id 0 without calling the daemon
+(pass) applyAudit > rejects audit id -1 without calling the daemon
+(pass) applyAudit > rejects audit id 1.5 without calling the daemon
+(pass) applyAudit > rejects audit id NaN without calling the daemon
+(pass) applyAudit > refuses an empty list without calling the daemon
+(pass) applyAudit > returns the daemon error (e.g. the 409 refusal) and does not revalidate
+(pass) applyAudit > reports a revalidation failure after a successful apply
+(pass) applyAudit > waits 120 s for the apply route (ticket creation), 10 s for the note route [0.31ms]
+
+components/AuditRun.test.tsx:
+(pass) describeStep > words each step kind [0.88ms]
+(pass) describeStep > names the block time from expect, in local HH:MM–HH:MM [0.80ms]
+(pass) describeStep > leaves the time out when expect has no fingerprint for that block
+(pass) describeStep > words split halves as first/second part of the split block
+(pass) AuditRun > groups findings under their day, in day order [16.54ms]
+(pass) AuditRun > shows check, evidence, steps in words and the status chip [3.31ms]
+(pass) AuditRun > shows the failure message of a failed finding [1.57ms]
+(pass) AuditRun > shows an empty state when the audit found nothing [0.69ms]
+(pass) AuditRun > preloads the stored note behind an Edit button [5.98ms]
+(pass) AuditRun > saves the typed note on blur, Icelandic untouched [4.99ms]
+(pass) AuditRun > does not save when the note is unchanged (catches save-on-every-blur) [2.83ms]
+(pass) AuditRun > saves an emptied box so the note can be cleared [6.19ms]
+(pass) AuditRun > shows the error when saving fails (catches swallowed error) [6.22ms]
+Audit: fetch failed 80 |   return text.length > 0 ? (JSON.parse(text) as T) : ({} as T);
+81 | }
+82 | 
+83 | export class DaemonError extends Error {
+84 |   constructor(message: string, public readonly status: number) {
+85 |     super(message);
+         ^
+DaemonError: daemon request timed out
+ status: 0,
+
+      at new DaemonError (/Users/tomas/Desktop/Projects/worklog/web/lib/daemon.ts:85:5)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditRun.test.tsx:208:13)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/components/AuditRun.test.tsx:207:37)
+      at fetchAudit (/Users/tomas/Desktop/Projects/worklog/web/lib/daemonAudit.ts:8:34)
+      at <anonymous> (/Users/tomas/Desktop/Projects/worklog/web/app/audit/[id]/page.tsx:19:19)
+
+(pass) audit run page > shows the daemon error text and a retry link, not a 404 [3.26ms]
+(pass) audit run page > is a 404 only when the daemon says the audit is unknown [0.22ms]
+(pass) audit run page > renders the audit when the daemon answers [1.72ms]
+(pass) step references > count from 1 like the numbered list, also when the split's block is unknown (no step ?)
+(pass) note save state > shows Saving… while the save runs, then Saved beside the collapsed note [7.37ms]
+(pass) note save state > clears Saved after 2 s [3.06ms]
+(pass) note save state > shows nothing on a blur with unchanged text [1.52ms]
+(pass) note save state > does not claim Saved when the save failed [3.65ms]
+(pass) labels and groups > labels Evidence and Fix groups, and counts findings per day with the singular [3.41ms]
+(pass) labels and groups > falls back to the raw id for an unknown check [1.19ms]
+(pass) AuditList > says '1 finding' not '1 findings' [2.38ms]
+(pass) AuditList > offers Retry when the daemon is unreachable [0.50ms]
+(pass) audit run page header > shows one date when start equals end, and the counts line [1.71ms]
+(pass) audit run page header > shows the range for a week and the singular count [1.20ms]
+(pass) period and status words > writes the list period in the short day format [0.70ms]
+(pass) period and status words > gives every status, open included, a sentence-case word and an icon or dot [1.85ms]
+(pass) period and status words > shows the note-save error with an icon [5.65ms]
+(pass) collapsed note > is collapsed by default: no textarea, an Add note button [1.29ms]
+(pass) collapsed note > opens on click, keeps the label pairing and saves on blur [2.64ms]
+(pass) collapsed note > shows an existing note as a one-line preview with Edit note [0.85ms]
+(pass) collapsed note > collapses again when blurred empty with nothing saved [1379.24ms]
+(pass) collapsed note > Retry re-sends the typed text after a failed save [57.67ms]
+(pass) collapsed note > keeps the check id out of sight but in the title and as screen-reader text [0.93ms]
+(pass) collapsed note > keeps Saved visible beside the preview after a non-empty save collapses the note [2.03ms]
+(pass) collapsed note > stays open with the error when the save fails (no collapse) [1.96ms]
+(pass) step sentences with and without a time > drops the block id when the range is known, keeps it otherwise [0.10ms]
+(pass) list period kind > writes the kind as words, not the raw id [1.50ms]
+(pass) list row dates > shows the period and the created date so equal counts differ [1.63ms]
+(pass) approve and apply > ticks every open finding with steps by default, and gives none to findings without steps [1.90ms]
+(pass) approve and apply > gives no box to applied, failed or stale findings (FR-18) [1.32ms]
+(pass) approve and apply > shows noted findings as handled in chat with no box; an empty note is not a note (FR-07) [1.55ms]
+(pass) approve and apply > brings the box back when the note is cleared on the page, and removes it when a note is added [4920.62ms]
+(pass) approve and apply > sends only the ticked findings (opt-out), by id [7.29ms]
+(pass) approve and apply > never sends a noted finding [4.61ms]
+(pass) approve and apply > calls once on a double click and disables Apply while it runs [3.30ms]
+(pass) approve and apply > disables Apply when every box is unticked [1.95ms]
+(pass) approve and apply > lists scale candidates as boxes, none ticked, and sends the ticked keys [9.39ms]
+(pass) approve and apply > unticking a scale candidate removes it again [11.46ms]
+(pass) approve and apply > asks for a ticket on a ticked scale finding with none picked, and neither counts nor sends it [6.20ms]
+(pass) approve and apply > does not nag about tickets once the scale finding is opted out [2.18ms]
+(pass) approve and apply > sends only the picked scale finding when another has none picked [3.44ms]
+(pass) approve and apply > shows the audit the daemon returns: applied results, failed error, stale [8.96ms]
+(pass) approve and apply > shows no result line for an applied finding that produced nothing new [4.06ms]
+(pass) approve and apply > shows the apply error and keeps the page as it was (catches swallowed error) [3.61ms]
+(pass) approve and apply > counts the approved findings live in the button label [2.28ms]
+(pass) approve and apply > says why Apply is disabled when nothing is ticked, and drops the reason when something is [1.37ms]
+(pass) approve and apply > shows Applying… while the request runs, with no ticking reason [2.40ms]
+(pass) approve and apply > puts an icon on the handled line and on the applied result [1.64ms]
+(pass) approve and apply > words a move from the step and the block time, not the daemon text [0.84ms]
+(pass) approve and apply > words a split with both halves and does not repeat the new block [0.70ms]
+(pass) approve and apply > still lists new blocks when no split step explains them [0.76ms]
+(pass) approve and apply > words a created ticket from created_keys, once [0.41ms]
+(pass) approve and apply > falls back to the daemon text when a step can't be worded [0.81ms]
+(pass) approve and apply > words a scale with the ticked tickets: two joined with and [6.70ms]
+(pass) approve and apply > words a scale with one ticket and with three [11.85ms]
+(pass) approve and apply > keeps the done lines of a failed finding next to its error [0.88ms]
+(pass) approve and apply > shows one outcome line after applying, counting only what was sent [6.17ms]
+(pass) approve and apply > focuses the first sent finding after applying [4.37ms]
+(pass) approve and apply > refreshes the header counts from the returned audit [3.74ms]
+(pass) approve and apply > counts a note saved on the page in the header [3.70ms]
+(pass) approve and apply > shows the ticket title beside the key when the evidence carries one [1.09ms]
+(pass) approve and apply > explains a stale finding and does not echo the raw reason [0.65ms]
+(pass) approve and apply > says Nothing left to apply and hides the button once no open finding can be applied [0.73ms]
+(pass) approve and apply > says Nothing left to apply after a successful apply re-renders [4.47ms]
+(pass) approve and apply > states it is one-shot and points the button at that text [1.41ms]
+(pass) approve and apply > labels the scale candidates [0.53ms]
+(pass) approve and apply > says an open finding without steps has no automatic fix [1.02ms]
+(pass) approve and apply > does not claim a fix is missing on an applied finding without steps [0.63ms]
+
+ 99 pass
+ 0 fail
+ 221 expect() calls
+Ran 99 tests across 2 files. [6.91s]
+$ tsc --noEmit

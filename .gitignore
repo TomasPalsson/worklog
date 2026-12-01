@@ -32,3 +32,5 @@ web/.bun/
 .flow-swarm/
 .claude/review/
 /MEMORY.md
+.vary/
+.specs/*/verify/*-probe/
