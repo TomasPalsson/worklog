@@ -1,5 +1,6 @@
 # Tasks — Worklog audit
 Approved: 2026-11-30 by user
+Verified: 2026-12-01 by user
 Spec: spec.md · Design: design.md · Base: 1ae3a14 · Route: dispatch · Test: `cargo test --manifest-path rust/Cargo.toml && cd web && bun test`
 
 ## Behaviors
@@ -69,6 +70,6 @@ Independent test: `cargo test --manifest-path rust/Cargo.toml audit_apply daemon
 - [x] T012 Replace an open finding in place: store fn + validation, PUT /audit/findings/:id route, `worklog audit update --finding N --file`, skill rule (FR-29, FR-30) — files: rust/crates/worklog-core/src/audit_contract.rs, rust/crates/worklog-core/src/audit_store.rs, rust/crates/worklog-core/src/audit_store_test.rs, rust/crates/worklog-core/src/daemon_audit.rs, rust/crates/worklog-core/src/daemon_audit_test.rs, rust/crates/worklog-core/src/daemon.rs, rust/crates/worklog-cli/src/audit_cmd.rs, web/lib/audit_contract.ts, skills/worklog/references/audit.md, rust/crates/worklog-core/src/skill.rs — verify: `cargo test --manifest-path rust/Cargo.toml -p worklog-core audit && cargo test --manifest-path rust/Cargo.toml -p worklog-cli audit` — follow: rust/crates/worklog-core/src/daemon_audit.rs — after: T011 — done: 51287f4
 - [x] T013 Absence tickets take exact hours: table CHECK relaxed by a v22 migration, check_hours exception (FR-31, FR-32) — files: rust/crates/worklog-core/sql/schema.sql, rust/crates/worklog-core/src/db.rs, rust/crates/worklog-core/src/db_test.rs, rust/crates/worklog-core/src/tempo_lines.rs, rust/crates/worklog-core/src/tempo_lines_test.rs — verify: `cargo test --manifest-path rust/Cargo.toml -p worklog-core tempo_lines && cargo test --manifest-path rust/Cargo.toml -p worklog-core db::` — follow: rust/crates/worklog-core/src/db.rs — after: T012 — done: d4a98c7
 ## Gates
-- [ ] G001 project gates clean — files: . — verify: `flow check --fix --since 1ae3a14`
-- [ ] G002 branch review clean — files: . — verify: `flow pass`
-- [ ] G003 verification evidence exists — files: . — verify: `test -s verify/`
+- [x] G001 project gates clean — files: . — verify: `flow check --fix --since 1ae3a14` — done: d5b3fb5
+- [x] G002 branch review clean — files: . — verify: `flow pass` — done: d5b3fb5
+- [x] G003 verification evidence exists — files: . — verify: `test -s verify/` — done: d5b3fb5
