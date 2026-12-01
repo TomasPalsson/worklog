@@ -13,3 +13,10 @@
 - Discovered: rust/crates/worklog-core/src/collectors/opencode.rs:200 — cap_bytes duplicates the private char-boundary cap in claude_tools.rs:145 (6 lines, same behaviour) — defer
 - Discovered: TASKS.md CHK001 text uses `worklog collect opencode --since`, but `collect` only takes `--days`; the check ran with `--days 2` — defer
 - Ruling: G002 — review-diff security lens re-run came back incomplete because its prompt files are missing (~/.claude/workflows/prompts/ absent), not because of a finding; the lens reported nothing in the code. The one security finding (helper chat in an ignored folder rolls minutes into the root folder) went to an inline 3-voter panel: 3/3 FALSE_POSITIVE (spec §2.1/FR-04/A10 intend it) — dismissed
+- Assumption: PR #205 opened ready for review, not draft — user CLAUDE.md "never drafts" overrides the skill's draft rule — evidence: transcript:1300 (audit)
+- Assumption: T002 done by the orchestrator, no developer subagent — one-sentence diff per user CLAUDE.md; reviewed by a fresh adversary — evidence: transcript:450 (audit)
+- Assumption: spec.md and TASKS.md committed before T000's baseline commit, so flow tick had tracked files — evidence: transcript:98 (audit)
+- Assumption: CHK001 blocks rebuilt only in `.backup` copies of the worklog db (second copy had its 30 Nov blocks deleted first); the real db's synced day was never re-inferred — evidence: transcript:598, 688 (audit)
+- Assumption: `worklog collect opencode --days 2` wrote OpenCode events into the live worklog db (~/.local/share/worklog/worklog.db) — the CHK's intended real check; events are idempotent — evidence: transcript:536 (audit)
+- Assumption: CI red on PR #205 treated as pre-existing — only `tasks_lists_the_cached_assigned_ticket_for_a_monday` fails, red at Base and on main's last 3 rust.yml runs (`gh run list`) — evidence: transcript:1332, 1340 (audit)
+- Assumption: Verified written with the `(pre-approved: /flow:next --finish)` suffix, from the user's own `/flow:next --finish`, after acceptance.md and claim-check (12/12 confirmed) — evidence: transcript:1256 (audit)
