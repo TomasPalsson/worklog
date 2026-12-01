@@ -1,3 +1,4 @@
+Verified: 2026-12-01 by user (pre-approved: /flow:next --finish)
 Approved: 2026-12-01 by user
 # Tasks — OpenCode collector
 Spec: spec.md · Design: none · Base: 808f9d0 · Route: dispatch · Test: `cargo test --manifest-path rust/Cargo.toml`
@@ -23,12 +24,12 @@ Prompt text with Icelandic characters (þ, ð, æ) crossing the 2 KB cap at a ch
 ## Phase 1 — OpenCode work shows up in worklog
 Goal: `worklog collect opencode` (and plain `worklog collect`) reads OpenCode's local history and the day's blocks include that work.
 Independent test: `cargo test --manifest-path rust/Cargo.toml opencode` — the collector reads a fixture database into events and the CLI target list runs it.
-- [ ] T000 Record the test suite at Base — files: .specs/030-opencode-collector/verify/baseline-tests.txt — verify: `test -s .specs/030-opencode-collector/verify/baseline-tests.txt`
-- [ ] T001 OpenCode collector module with fixture tests (FR-01..FR-08, FR-10) — files: rust/crates/worklog-core/src/collectors/opencode.rs, rust/crates/worklog-core/src/collectors/opencode_test.rs, rust/crates/worklog-core/src/collectors/mod.rs — verify: `cargo test --manifest-path rust/Cargo.toml -p worklog-core opencode` — follow: rust/crates/worklog-core/src/collectors/claude_transcripts.rs — no_claim: fixture DB mirrors the observed schema; a future OpenCode schema change is not exercised — after: T000
-- [ ] T002 Wire `opencode` into `worklog collect` (FR-09) — files: rust/crates/worklog-cli/src/cli.rs — verify: `cargo test --manifest-path rust/Cargo.toml -p worklog-cli collect` — after: T001
-- [ ] CHK001 human-verify on the real database — files: . — verify: human: after `worklog collect opencode --since 2026-11-30`, the 30 Nov day view shows an AWS_AI_assessment block around 12:28–13:52 — after: T002
+- [x] T000 Record the test suite at Base — files: .specs/030-opencode-collector/verify/baseline-tests.txt — verify: `test -s .specs/030-opencode-collector/verify/baseline-tests.txt` — done: 2875ef6
+- [x] T001 OpenCode collector module with fixture tests (FR-01..FR-08, FR-10) — files: rust/crates/worklog-core/src/collectors/opencode.rs, rust/crates/worklog-core/src/collectors/opencode_test.rs, rust/crates/worklog-core/src/collectors/mod.rs — verify: `cargo test --manifest-path rust/Cargo.toml -p worklog-core opencode` — follow: rust/crates/worklog-core/src/collectors/claude_transcripts.rs — no_claim: fixture DB mirrors the observed schema; a future OpenCode schema change is not exercised — after: T000 — done: 761c47c
+- [x] T002 Wire `opencode` into `worklog collect` (FR-09) — files: rust/crates/worklog-cli/src/cli.rs — verify: `cargo test --manifest-path rust/Cargo.toml -p worklog-cli collect` — after: T001 — done: 80ef85a
+- [x] CHK001 human-verify on the real database — files: . — verify: human: after `worklog collect opencode --since 2026-11-30`, the 30 Nov day view shows an AWS_AI_assessment block around 12:28–13:52 — after: T002 — done: 22d7188 by user
 
 ## Gates
-- [ ] G001 project gates clean — files: . — verify: `flow check --fix --since 808f9d0`
-- [ ] G002 branch review clean — files: . — verify: `flow pass`
-- [ ] G003 verification evidence exists — files: . — verify: `test -s verify/`
+- [x] G001 project gates clean — files: . — verify: `flow check --fix --since 808f9d0` — done: d3f6656
+- [x] G002 branch review clean — files: . — verify: `flow pass` — done: d3f6656
+- [x] G003 verification evidence exists — files: . — verify: `test -s verify/` — done: d3f6656
