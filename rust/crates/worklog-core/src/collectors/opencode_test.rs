@@ -182,8 +182,8 @@ fn window_is_respected() {
         .unwrap()
         .map(Result::unwrap)
         .collect();
-    // `>` for since drops at_since; `<=` for until keeps at_until / w_until;
-    // a missing filter keeps `before` / `w_before`.
+    // Wrong versions this catches: `>` for since drops at_since; `<=` for until
+    // keeps at_until / w_until; a missing filter keeps `before` / `w_before`.
     assert_eq!(
         ids,
         vec![
