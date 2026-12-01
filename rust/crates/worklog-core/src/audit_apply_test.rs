@@ -746,3 +746,26 @@ fn line_text_blank_clears_back_to_generated() {
     .unwrap();
     assert_eq!(stored_text(&conn), None);
 }
+
+#[test]
+fn scale_pins_stay_whole_half_hours_beside_an_exact_absence_pin() {
+    // 6,85 h sick (exact, absence) + 0,5 h work: 0,65 h short of 8 h. Only whole half
+    // hours can go on a work ticket, so B gets +0,5 h (catches an unrounded leftover → 4140 s).
+    let pins = scale_pins(
+        &current(&[("APRO-2", 24_660), ("B", 1800)]),
+        &ticked(&["B"]),
+        28_800,
+    )
+    .unwrap();
+    assert_eq!(pins, vec![("B".to_string(), 3600)]);
+    assert!(pins.iter().all(|(_, s)| s % 1800 == 0));
+}
+
+#[test]
+fn scale_pins_refuse_when_less_than_half_an_hour_is_missing() {
+    // 7,85 h absence: 0,15 h short. Nothing whole to add, so it must not report success.
+    assert_eq!(
+        scale_pins(&current(&[("APRO-2", 28_260)]), &ticked(&["B"]), 28_800),
+        Err(REASON_DAY_FULL)
+    );
+}

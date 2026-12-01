@@ -61,7 +61,10 @@ pub fn scale_pins(
     if ticked.is_empty() {
         return Err(REASON_NO_TICKETS);
     }
-    let extra = target - current.iter().map(|(_, s)| s).sum::<i64>();
+    // Only whole half hours go on work tickets: an exact absence pin (e.g. 7,85 h)
+    // can leave a sub-half-hour gap that nothing may fill.
+    let missing = target - current.iter().map(|(_, s)| s).sum::<i64>();
+    let extra = missing / HALF_HOUR_SECONDS * HALF_HOUR_SECONDS;
     if extra <= 0 {
         return Err(REASON_DAY_FULL);
     }
