@@ -172,15 +172,25 @@ fn window_is_respected() {
         ],
     );
     let (conn, _) = run(&db);
-    let mut ids: Vec<String> = events(&conn, "claude_turn")
-        .into_iter()
-        .map(|e| e.source_id)
+    // Every stored row, any day: the `until` rows land on 2026-12-01 and the
+    // `before` rows on 2026-11-29, outside the day view.
+    let mut stmt = conn
+        .prepare("SELECT source_id FROM events ORDER BY source_id")
+        .unwrap();
+    let ids: Vec<String> = stmt
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
         .collect();
-    ids.sort();
-    // `>` for since drops at_since; `<=` for until keeps at_until.
-    assert_eq!(ids, vec!["opencode:at_since", "opencode:last_ok"]);
-    // Busy minutes outside the window are filtered before bucketing.
-    assert!(events(&conn, "claude_work").is_empty());
+    // `>` for since drops at_since; `<=` for until keeps at_until / w_until;
+    // a missing filter keeps `before` / `w_before`.
+    assert_eq!(
+        ids,
+        vec![
+            "opencode:at_since".to_string(),
+            "opencode:last_ok".to_string()
+        ]
+    );
 }
 
 #[test]
@@ -230,6 +240,7 @@ fn malformed_and_textless_rows_are_skipped() {
         &[
             ("bad", "root", "user", SINCE_MS + 1000, "not json".into()),
             ("none", "root", "user", SINCE_MS + 2000, "{}".into()),
+            ("empty", "root", "user", SINCE_MS + 2500, text("")),
             ("ok", "root", "user", SINCE_MS + 3000, text("fine")),
         ],
     );
@@ -238,7 +249,7 @@ fn malformed_and_textless_rows_are_skipped() {
         .into_iter()
         .map(|e| e.source_id)
         .collect();
-    // Wrong version: unwrap/propagate on bad JSON, or storing an empty prompt.
+    // Wrong version: unwrap/propagate on bad JSON, or storing an empty prompt (`empty`).
     assert_eq!(ids, vec!["opencode:ok"]);
 }
 
@@ -353,4 +364,34 @@ fn missing_table_is_an_error() {
     let conn = open_memory().unwrap();
     // Wrong version: treating a missing table as "no events".
     assert!(collect_with(&conn, &path, d(DAY), d("2026-12-01")).is_err());
+}
+
+#[test]
+fn readonly_open_is_readonly_on_a_writable_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = fixture(tmp.path(), ROOT, &[]);
+    let ro = open_readonly(&db).unwrap();
+    // Wrong version: SQLITE_OPEN_READ_WRITE (a writable file opens read-write).
+    assert!(ro.is_readonly(rusqlite::DatabaseName::Main).unwrap());
+}
+
+#[test]
+fn parent_walk_stops_after_16_hops() {
+    let tmp = tempfile::tempdir().unwrap();
+    let names: Vec<String> = (0..20).map(|i| format!("c{i}")).collect();
+    let sessions: Vec<(&str, Option<&str>, &str)> = (0..20)
+        .map(|i| {
+            let parent = (i > 0).then(|| names[i - 1].as_str());
+            (names[i].as_str(), parent, "/w/chain")
+        })
+        .collect();
+    let db = fixture(
+        tmp.path(),
+        &sessions,
+        &[("deep", "c19", "assistant", SINCE_MS + 1000, "{}".into())],
+    );
+    let (conn, _) = run(&db);
+    let got = events(&conn, "claude_work");
+    // c19 -> 16 hops -> c3. Wrong version: a cap of 17 lands on c2, 15 on c4.
+    assert_eq!(got[0].session_id.as_deref(), Some("c3"));
 }

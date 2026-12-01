@@ -59,6 +59,11 @@ pub fn collect_with(
     res
 }
 
+fn open_readonly(db_path: &Path) -> Result<Connection> {
+    Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .with_context(|| format!("opening {}", db_path.display()))
+}
+
 struct Chat {
     parent_id: Option<String>,
     directory: String,
@@ -80,8 +85,7 @@ fn read_db(
     let since_ms = since.and_time(NaiveTime::MIN).and_utc().timestamp() * 1000;
     let until_ms = until.and_time(NaiveTime::MIN).and_utc().timestamp() * 1000;
 
-    let db = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .with_context(|| format!("opening {}", db_path.display()))?;
+    let db = open_readonly(db_path)?;
     let chats = load_chats(&db)?;
 
     let mut stmt = db.prepare(
@@ -119,6 +123,7 @@ fn read_db(
         let Some(text) = data
             .and_then(|d| serde_json::from_str::<Value>(&d).ok())
             .and_then(|v| v.get("text").and_then(Value::as_str).map(str::to_owned))
+            .filter(|t| !t.is_empty())
         else {
             continue;
         };
