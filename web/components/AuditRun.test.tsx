@@ -22,7 +22,8 @@ const notFound = mock(() => {
 });
 mock.module("next/navigation", () => ({ ...realNav, notFound }));
 const { AuditList } = await import("./AuditList");
-const { AuditRun, describeStep } = await import("./AuditRun");
+const { AuditRun } = await import("./AuditRun");
+const { describeStep } = await import("./auditWords");
 const { default: AuditRunPage } = await import("@/app/audit/[id]/page");
 
 const finding = (over: Partial<Finding>): Finding => ({

@@ -9,7 +9,6 @@ import {
 import { formatRange } from "@/lib/format";
 import { shortDay } from "./Unbilled";
 
-
 export const hours = (s: number) => `${Number((s / 3600).toFixed(2))}`;
 
 export type Ctx = { steps: Step[]; expect: BlockFingerprint[] };
@@ -36,8 +35,6 @@ function withTime(label: string, id: number, expect: BlockFingerprint[]): string
 export function ticket(t: TicketRef): string {
   return t.ref === "key" ? t.key : `the ticket from step ${t.step + 1}`;
 }
-
-
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -75,4 +72,3 @@ export function describeStep(s: Step, steps: Step[] = [], expect: BlockFingerpri
   }
 }
 
-const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);

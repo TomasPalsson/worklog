@@ -221,7 +221,6 @@ function FindingCard({
   );
 }
 
-export { describeStep };
 
 export function AuditRun({ audit: initial, details = null }: { audit: Audit; details?: AuditDetails | null }) {
   const apply = useApply(initial);
