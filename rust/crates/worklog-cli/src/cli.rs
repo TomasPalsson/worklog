@@ -12,8 +12,8 @@ use worklog_core::{
     billing, billing_registry, block_service, claude_mod,
     collectors::{
         claude_transcripts as claude_transcripts_col, fish as fish_col, gcal as gcal_col,
-        gcal_auth, github as gh, jira as jira_col, reflog as reflog_col, slack as slack_col,
-        tempo as tempo_col,
+        gcal_auth, github as gh, jira as jira_col, opencode as opencode_col, reflog as reflog_col,
+        slack as slack_col, tempo as tempo_col,
     },
     daemon as daemon_mod, db, estimate, git, hook, hook_run, http, infer,
     paths::Paths,
@@ -584,6 +584,8 @@ pub enum CollectTarget {
     /// Claude Code transcript turns (`~/.claude/projects/*/*.jsonl`).
     #[value(name = "transcripts")]
     ClaudeTranscripts,
+    /// OpenCode history (`~/.local/share/opencode/opencode.db`).
+    Opencode,
 }
 
 /// `worklog export --format`. Maps 1:1 onto `billing::Format`.
@@ -1609,7 +1611,7 @@ fn wants(target: CollectTarget, source: CollectTarget) -> bool {
 /// Every collectible source, in fetch order. `collect_target_list` filters
 /// this through `wants()` so both `collect_targets` and its tests can name
 /// "what does `target` collect" without re-deriving the filter.
-const COLLECT_SOURCES: [CollectTarget; 7] = [
+const COLLECT_SOURCES: [CollectTarget; 8] = [
     CollectTarget::Jira,
     CollectTarget::Github,
     CollectTarget::Gcal,
@@ -1617,6 +1619,7 @@ const COLLECT_SOURCES: [CollectTarget; 7] = [
     CollectTarget::Shell,
     CollectTarget::Reflog,
     CollectTarget::ClaudeTranscripts,
+    CollectTarget::Opencode,
 ];
 
 /// The sources `collect_targets(target, …)` will attempt, in order.
@@ -1637,6 +1640,7 @@ fn source_label(target: CollectTarget) -> &'static str {
         CollectTarget::Shell => "shell",
         CollectTarget::Reflog => "reflog",
         CollectTarget::ClaudeTranscripts => "transcripts",
+        CollectTarget::Opencode => "opencode",
     }
 }
 
@@ -1665,7 +1669,8 @@ enum CollectOutcome {
 
 /// Leave the outcome's health record (`collect.<source>.last_ok|last_err`).
 /// Skip and Warn both count as errors: either way the source collected nothing.
-/// The transcripts collector records its own health, so it is left out here.
+/// The transcripts and opencode collectors record their own health, so they
+/// are left out here.
 fn record_outcome(
     outcome: &CollectOutcome,
     record: impl FnOnce(&str, std::result::Result<(), &str>) -> Result<()>,
@@ -1678,7 +1683,7 @@ fn record_outcome(
         CollectOutcome::RoutingFailed { message, .. } => (None, Err(message.as_str())),
     };
     match target {
-        Some(CollectTarget::ClaudeTranscripts) => Ok(()),
+        Some(CollectTarget::ClaudeTranscripts | CollectTarget::Opencode) => Ok(()),
         Some(s) => record(source_label(s), health),
         None => record("routing", health),
     }
@@ -1744,6 +1749,9 @@ fn collect_targets(
             CollectTarget::ClaudeTranscripts => {
                 claude_transcripts_col::collect(&conn, since, until)
                     .map_err(|e| format!("fetch: {e}"))
+            }
+            CollectTarget::Opencode => {
+                opencode_col::collect(&conn, since, until).map_err(|e| format!("fetch: {e}"))
             }
             CollectTarget::All => unreachable!("collect_target_list only yields concrete sources"),
         },
@@ -5255,7 +5263,7 @@ mod tests {
     /// jira+github+gcal-only collect step: since `worklog day` always
     /// asks `collect_targets` for `CollectTarget::All` — the same target
     /// `worklog collect all` uses — the source list for `All` must be the
-    /// full seven, including Slack, Shell, Reflog, and ClaudeTranscripts.
+    /// full eight, including Slack, Shell, Reflog, ClaudeTranscripts and Opencode.
     #[test]
     fn day_collects_same_targets_as_collect_all() {
         let day_sources = collect_target_list(CollectTarget::All);
@@ -5271,12 +5279,45 @@ mod tests {
                 CollectTarget::Shell,
                 CollectTarget::Reflog,
                 CollectTarget::ClaudeTranscripts,
+                CollectTarget::Opencode,
             ]
         );
         assert!(day_sources.contains(&CollectTarget::Slack));
         assert!(day_sources.contains(&CollectTarget::Shell));
         assert!(day_sources.contains(&CollectTarget::Reflog));
         assert!(day_sources.contains(&CollectTarget::ClaudeTranscripts));
+    }
+
+    #[test]
+    fn collect_all_includes_opencode() {
+        let cli = Cli::try_parse_from(["worklog", "collect", "opencode"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Cmd::Collect {
+                target: CollectTarget::Opencode,
+                ..
+            }
+        ));
+        assert_eq!(
+            collect_target_list(CollectTarget::Opencode),
+            vec![CollectTarget::Opencode]
+        );
+        assert!(collect_target_list(CollectTarget::All).contains(&CollectTarget::Opencode));
+        assert_eq!(source_label(CollectTarget::Opencode), "opencode");
+        // It records its own health; a second record here would overwrite it.
+        let mut recorded = false;
+        record_outcome(
+            &CollectOutcome::Warn {
+                source: CollectTarget::Opencode,
+                message: "x".into(),
+            },
+            |_, _| {
+                recorded = true;
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(!recorded);
     }
 
     #[test]

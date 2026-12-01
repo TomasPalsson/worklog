@@ -1,0 +1,6 @@
+exit: 101
+base: 808f9d0
+passed: 2666  failed: 2
+failing:
+test billing::billing_tenant_tests::rows_for_day_with_deildir_under_200ms ... FAILED
+test daemon::tests::daemon_tasks::tasks_lists_the_cached_assigned_ticket_for_a_monday ... FAILED
