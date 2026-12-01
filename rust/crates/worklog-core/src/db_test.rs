@@ -889,14 +889,16 @@ fn migrate_v22_keeps_tempo_line_rows() {
     .unwrap();
     conn.pragma_update(None, "user_version", 21).unwrap();
     migrate(&conn).unwrap();
-    let rows: Vec<(
+    // (jira_issue, text, text_origin, source_hash, hours_override_seconds, updated_at)
+    type LineRow = (
         String,
         Option<String>,
         Option<String>,
         Option<String>,
         Option<i64>,
         String,
-    )> = conn
+    );
+    let rows: Vec<LineRow> = conn
         .prepare(
             "SELECT jira_issue, text, text_origin, source_hash, hours_override_seconds, updated_at
              FROM tempo_line_texts ORDER BY jira_issue",
