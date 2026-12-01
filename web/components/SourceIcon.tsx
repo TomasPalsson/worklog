@@ -1,5 +1,5 @@
-// Recognisable marks for the Details view: the real Claude / Slack / GitHub /
-// git logos in their own colours, lucide for the rest. Inline SVG so they
+// Recognisable marks for the Details view: the real Claude / OpenCode / Slack /
+// GitHub / git logos in their own colours, lucide for the rest. Inline SVG so they
 // render crisp at 13–14px with no extra requests.
 
 import {
@@ -34,6 +34,17 @@ export function ClaudeMark({ size = 14 }: IconProps) {
       {rays.map((p, i) => (
         <line key={i} x1="12" y1="12" x2={p.x} y2={p.y} stroke="#D97757" strokeWidth="2.6" strokeLinecap="round" />
       ))}
+    </svg>
+  );
+}
+
+export function OpenCodeMark({ size = 14 }: IconProps) {
+  // OpenCode's mark (anomalyco/opencode packages/identity/mark.svg, MIT) without
+  // its background tile; currentColor so it follows the theme like GitHubMark.
+  return (
+    <svg width={size} height={size} viewBox="72 72 368 368" fill="currentColor" aria-hidden="true">
+      <path d="M320 224V352H192V224H320Z" opacity="0.4" />
+      <path fillRule="evenodd" clipRule="evenodd" d="M384 416H128V96H384V416ZM320 160H192V352H320V160Z" />
     </svg>
   );
 }

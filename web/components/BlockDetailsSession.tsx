@@ -13,7 +13,7 @@ import { basename, toolPreview } from "@/lib/detailText";
 import { formatEventTime } from "@/lib/format-event";
 import { formatDuration } from "@/lib/format";
 import { RowFull } from "./BlockDetails";
-import { ClaudeMark, ToolIcon } from "./SourceIcon";
+import { ClaudeMark, OpenCodeMark, ToolIcon } from "./SourceIcon";
 
 type Session = Extract<TimelineItem, { kind: "session" }>;
 
@@ -48,19 +48,22 @@ function sessionStats(item: Session): string {
 
 export function SessionCard({ item, defaultOpen }: { item: Session; defaultOpen: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  // OpenCode session ids look like `ses_…`; Claude Code's are UUIDs.
+  const opencode = item.sessionId.startsWith("ses_");
+  const Mark = opencode ? OpenCodeMark : ClaudeMark;
   const first = item.turns.find((t) => t.prompt)?.prompt;
   const seconds = (Date.parse(item.end) - Date.parse(item.start)) / 1000;
   return (
     <li className="bd-row" data-kind="claude">
       <time className="bd-time">{formatEventTime(item.start)}</time>
       <span className="bd-icon" aria-hidden="true">
-        <ClaudeMark size={13} />
+        <Mark size={13} />
       </span>
       <div className="bd-body">
         <div className="bd-session" data-open={open}>
           <button type="button" className="bd-session-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             <span className="bd-session-title">
-              Claude session
+              {opencode ? "OpenCode session" : "Claude session"}
               <span className="bd-session-when">
                 {formatEventTime(item.start)}–{formatEventTime(item.end)} · {formatDuration(seconds)}
               </span>
