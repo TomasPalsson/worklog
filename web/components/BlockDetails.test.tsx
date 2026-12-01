@@ -87,6 +87,27 @@ function fixtureRows(): DetailRow[] {
 }
 
 describe("BlockDetails timeline", () => {
+  it("labels an OpenCode session (ses_ id) with the OpenCode mark, not Claude's", () => {
+    const sid = "ses_dd3c0123abcd";
+    render(
+      <BlockDetails
+        rows={[
+          row("claude_turn", "12:28", "prompt", {
+            session_id: sid,
+            raw: { kind: "claude_prompt", session_id: sid, text: "draft the assessment" },
+          }),
+          row("claude_work", "12:29", "claude working", { session_id: sid }),
+        ]}
+      />,
+    );
+    const head = screen.getByRole("button", { name: /OpenCode session/ });
+    expect(screen.queryByRole("button", { name: /Claude session/ })).toBeNull();
+    const icon = head.closest(".bd-row")!.querySelector(".bd-icon svg")!;
+    // Wrong version: keeping ClaudeMark (drawn from <line> rays) for every session.
+    expect(icon.querySelector("line")).toBeNull();
+    expect(icon.querySelectorAll("path").length).toBe(2);
+  });
+
   it("folds the Claude session into prompt -> tools -> files, with the helper group nested inside", () => {
     render(<BlockDetails rows={fixtureRows()} />);
 
